@@ -7,12 +7,15 @@ https://github.com/tayebiarasteh/
 """
 
 import pdb
-import os
 import warnings
 warnings.filterwarnings('ignore')
 import os
-import openai
+import pandas as pd
+from tqdm import tqdm
+from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
 import json
+
+import openai
 from llama_index import ServiceContext
 from llama_index.embeddings import HuggingFaceEmbedding
 from llama_index.node_parser import get_leaf_nodes
@@ -25,8 +28,6 @@ from llama_index import VectorStoreIndex, StorageContext, load_index_from_storag
 from llama_index.indices.postprocessor import SentenceTransformerRerank
 from llama_index.retrievers import AutoMergingRetriever
 from llama_index.query_engine import RetrieverQueryEngine
-import pandas as pd
-from tqdm import tqdm
 
 openai.api_key = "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"
 os.environ["OPENAI_API_KEY"] = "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"
@@ -85,6 +86,7 @@ def normal_inference_one(question):
     print('correct answer:', question['correct_answer_idx'])
 
 
+
 def normal_inference_allq(questions):
     client = OpenAIorg()
     final_df = pd.DataFrame([])
@@ -139,26 +141,6 @@ def normal_inference_allq(questions):
 
 
 
-
-def automerging_index_loader(indexdir):
-    node_parser = HierarchicalNodeParser.from_defaults(chunk_sizes=[2048, 512, 128])
-
-    embed_model = HuggingFaceEmbedding(model_name="BAAI/bge-small-en-v1.5")
-    llm = OpenAI(model="gpt-3.5-turbo", temperature=0.1)
-
-    auto_merging_context = ServiceContext.from_defaults(
-        llm=llm,
-        embed_model=embed_model,
-        node_parser=node_parser)
-
-    automerging_index = load_index_from_storage(
-        StorageContext.from_defaults(persist_dir=indexdir),
-        service_context=auto_merging_context)
-
-    return automerging_index
-
-
-
 def rag_inference(question, automerging_index):
     automerging_retriever = automerging_index.as_retriever(similarity_top_k=12)
 
@@ -181,6 +163,61 @@ def rag_inference(question, automerging_index):
 
 
 
+def rag_inference_allq(questions, automerging_index):
+    final_df = pd.DataFrame([])
+
+    automerging_retriever = automerging_index.as_retriever(similarity_top_k=12)
+
+    retriever = AutoMergingRetriever(automerging_retriever, automerging_index.storage_context, verbose=True)
+
+    rerank = SentenceTransformerRerank(top_n=6, model="BAAI/bge-reranker-base")
+
+    auto_merging_engine = RetrieverQueryEngine.from_args(retriever, node_postprocessors=[rerank])
+
+    for id in tqdm(range(len(questions))):
+        question = questions[id]
+
+        auto_merging_response = auto_merging_engine.query(
+            'This is a multiple choice question. Choose the correct option letter, i.e., either of these letter: A, B, C, or D. \n Question: ' + question['question'] + '\n Options \n A: ' + question['options']['A'] +
+                 ' B: ' + question['options']['B'] + ' C: ' + question['options']['C'] + ' D: ' + question['options']['D']
+        )
+
+        ground_truth = question['correct_answer_idx']
+        completion = auto_merging_response.response
+
+        if 'A:' in completion:
+            prediction = 'A'
+        elif 'B:' in completion:
+            prediction = 'B'
+        elif 'C:' in completion:
+            prediction = 'C'
+        elif 'D:' in completion:
+            prediction = 'D'
+        else:
+            prediction = 'None'
+
+        if prediction == ground_truth:
+            assessment = 1
+        else:
+            assessment = 0
+
+        data = {
+            'q_num': [id + 1],
+            'prediction': [prediction],
+            'ground_truth': [ground_truth],
+            'assessment': [assessment],
+            'completion': [completion]
+        }
+
+        # Create a DataFrame using the data
+        df = pd.DataFrame(data)
+        final_df = pd.concat([final_df, df], ignore_index=True)
+
+        final_df.to_csv('devrag_results_test.csv', index=False)
+
+    final_df.to_csv('devrag_results_test.csv', index=False)
+
+
 
 def rag_index_builder(docdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/dev",
                       indexdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/indexes"):
@@ -199,7 +236,8 @@ def rag_index_builder(docdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4
     # parent_node = nodes_by_id[leaf_nodes[30].parent_node.node_id]
 
     embed_model = HuggingFaceEmbedding(model_name="BAAI/bge-small-en-v1.5")
-    llm = OpenAI(model="gpt-3.5-turbo", temperature=0.1)
+    llm = OpenAI(model="gpt-3.5-turbo")
+    # llm = OpenAI(model="gpt-3.5-turbo", temperature=0.1)
 
     auto_merging_context = ServiceContext.from_defaults(
         llm=llm,
@@ -217,8 +255,40 @@ def rag_index_builder(docdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4
     return automerging_index
 
 
+def automerging_index_loader(indexdir):
+    node_parser = HierarchicalNodeParser.from_defaults(chunk_sizes=[2048, 512, 128])
+
+    embed_model = HuggingFaceEmbedding(model_name="BAAI/bge-small-en-v1.5")
+    llm = OpenAI(model="gpt-3.5-turbo")
+    # llm = OpenAI(model="gpt-3.5-turbo", temperature=0.1)
+
+    auto_merging_context = ServiceContext.from_defaults(
+        llm=llm,
+        embed_model=embed_model,
+        node_parser=node_parser)
+
+    automerging_index = load_index_from_storage(
+        StorageContext.from_defaults(persist_dir=indexdir),
+        service_context=auto_merging_context)
+
+    return automerging_index
 
 
+
+def evaluation_metrics(dfpath):
+    data = pd.read_csv(dfpath)
+
+    predictions = data['prediction']
+    ground_truth = data['ground_truth']
+    # Calculating accuracy
+    accuracy = accuracy_score(ground_truth, predictions)
+
+    # Calculating F1 score (weighted for multi-class)
+    f1 = f1_score(ground_truth, predictions, average='macro')
+
+    print(f"Accuracy: {accuracy * 100:.2f}%")
+    print(f"macro average F1 Score: {f1 * 100:.2f}%")
+    print(f'total questions: {len(data)}')
 
 
 
@@ -236,7 +306,15 @@ if __name__ == '__main__':
     # question = questions[0]
 
 
-    normal_inference_allq(questions)
+    # normal_inference_allq(questions)
+    automerging_index = automerging_index_loader("/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/index_dev")
+    rag_inference_allq(questions, automerging_index)
+
+
+
+    # automerging_index = rag_index_builder(docdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/train",
+    #                   indexdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/index_train")
     # normal_inference(question)
-    # automerging_index = automerging_index_loader("/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/index_dev")
     # rag_inference(question, automerging_index)
+
+    # evaluation_metrics('/home/soroosh/Documents/Repositories/medrag/normal_results_test.csv')

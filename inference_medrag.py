@@ -12,7 +12,7 @@ warnings.filterwarnings('ignore')
 import os
 import pandas as pd
 from tqdm import tqdm
-from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
+from sklearn.metrics import accuracy_score, f1_score, confusion_matrix, recall_score
 import json
 
 import openai
@@ -99,7 +99,7 @@ def normal_inference_allq(questions):
             model="gpt-3.5-turbo",
             messages=[
                 {"role": "system",
-                 "content": "This is a multiple choice question. Choose the correct option letter, i.e., either of these letter: A, B, C, or D."},
+                 "content": "This is a multiple choice question. Choose the correct option letter, i.e., one of these letters: A, B, C, or D."},
                 {"role": "user", "content": 'Question: ' + question['question'] + '\n Options \n A: ' + question['options']['A'] +
                  ' B: ' + question['options']['B'] + ' C: ' + question['options']['C'] + ' D: ' + question['options']['D']}
             ]
@@ -151,7 +151,7 @@ def rag_inference(question, automerging_index):
     auto_merging_engine = RetrieverQueryEngine.from_args(retriever, node_postprocessors=[rerank])
 
     auto_merging_response = auto_merging_engine.query(
-        'This is a multiple choice question. Choose the correct option, i.e., A, B, C, or D. \n Question: ' + question['question'] + '\n Options \n A: ' + question['options']['A'] +
+        'This is a multiple choice question. Choose the correct option, i.e., one of the options of A, B, C, or D. \n Question: ' + question['question'] + '\n Options \n A: ' + question['options']['A'] +
              ' B: ' + question['options']['B'] + ' C: ' + question['options']['C'] + ' D: ' + question['options']['D']
     )
 
@@ -178,7 +178,9 @@ def rag_inference_allq(questions, automerging_index):
         question = questions[id]
 
         auto_merging_response = auto_merging_engine.query(
-            'This is a multiple choice question. Choose the correct option letter, i.e., either of these letter: A, B, C, or D. \n Question: ' + question['question'] + '\n Options \n A: ' + question['options']['A'] +
+            'This is a multiple choice question. Choose the correct option letter, i.e., one of these letters: A, B, C, or D. '
+            'In your answer, always mention the letter (A, B, C, or D) of the option that you think is correct. '
+            '\n Question: ' + question['question'] + '\n Options \n A: ' + question['options']['A'] +
                  ' B: ' + question['options']['B'] + ' C: ' + question['options']['C'] + ' D: ' + question['options']['D']
         )
 
@@ -213,9 +215,9 @@ def rag_inference_allq(questions, automerging_index):
         df = pd.DataFrame(data)
         final_df = pd.concat([final_df, df], ignore_index=True)
 
-        final_df.to_csv('devrag_results_test.csv', index=False)
+        final_df.to_csv('1k_pubmed_results_test.csv', index=False)
 
-    final_df.to_csv('devrag_results_test.csv', index=False)
+    final_df.to_csv('1k_pubmed_results_test.csv', index=False)
 
 
 
@@ -285,9 +287,21 @@ def evaluation_metrics(dfpath):
 
     # Calculating F1 score (weighted for multi-class)
     f1 = f1_score(ground_truth, predictions, average='macro')
+    sensitivity = recall_score(ground_truth, predictions, average='macro')
 
-    print(f"Accuracy: {accuracy * 100:.2f}%")
+    try:
+        tn, fp, fn, tp = confusion_matrix(ground_truth, predictions)
+        specificity = tn / (tn + fp)
+    except:
+        pass
+
+    print(f"\nAccuracy: {accuracy * 100:.2f}%")
     print(f"macro average F1 Score: {f1 * 100:.2f}%")
+    print(f"macro average sensitivity: {sensitivity * 100:.2f}%")
+    try:
+        print(f"macro average specificity: {specificity.mean() * 100:.2f}%")
+    except:
+        pass
     print(f'total questions: {len(data)}')
 
 
@@ -297,24 +311,19 @@ if __name__ == '__main__':
 
     file_path = '/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/phrases_no_exclude_test.jsonl'
     questions = parse_questions(file_path)
-    # questions[0]['question']
-    # ask_question(questions[0]['question'])
-
-
-    # automerging_index = rag_index_builder(docdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/dev",
-    #                   indexdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/index_dev")
-    # question = questions[0]
-
 
     # normal_inference_allq(questions)
-    automerging_index = automerging_index_loader("/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/index_dev")
-    rag_inference_allq(questions, automerging_index)
+
+    # automerging_index = rag_index_builder(docdir="/home/soroosh/Documents/datasets/LLM/PubMed/oa_other/to_test",
+    #                   indexdir="/home/soroosh/Documents/datasets/LLM/PubMed/oa_other/index_to_test")
+
+    # automerging_index = automerging_index_loader("/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/index_train")
+    # automerging_index = automerging_index_loader("/home/soroosh/Documents/datasets/LLM/PubMed/oa_other/index_to_test")
+    # rag_inference_allq(questions, automerging_index)
 
 
-
-    # automerging_index = rag_index_builder(docdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/train",
-    #                   indexdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/index_train")
     # normal_inference(question)
     # rag_inference(question, automerging_index)
 
+    evaluation_metrics('/home/soroosh/Documents/Repositories/medrag/1k_pubmed_results_test.csv')
     # evaluation_metrics('/home/soroosh/Documents/Repositories/medrag/normal_results_test.csv')

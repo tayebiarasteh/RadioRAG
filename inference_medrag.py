@@ -12,7 +12,6 @@ warnings.filterwarnings('ignore')
 import os
 import pandas as pd
 from tqdm import tqdm
-from sklearn.metrics import accuracy_score, f1_score, confusion_matrix, recall_score
 import json
 
 import openai
@@ -51,39 +50,19 @@ def parse_questions(file_path):
             options = item.get('options', {})
             correct_answer = item.get('answer', '')
             correct_answer_idx = item.get('answer_idx', '')
+            step_num = item.get('meta_info', '')
 
             # Construct a dictionary for each question
             question_info = {
                 'question': question,
                 'options': options,
                 'correct_answer': correct_answer,
-                'correct_answer_idx': correct_answer_idx
+                'correct_answer_idx': correct_answer_idx,
+                'step_num': step_num
             }
             questions.append(question_info)
 
     return questions
-
-
-
-
-def normal_inference_one(question):
-    client = OpenAIorg()
-
-    completion = client.chat.completions.create(
-        model="gpt-3.5-turbo",
-        messages=[
-            {"role": "system",
-             "content": "This is a multiple choice question. Choose the correct option, i.e., A, B, C, or D."},
-            {"role": "user", "content": 'Question: ' + question['question'] + '\n Options \n A: ' + question['options']['A'] +
-             ' B: ' + question['options']['B'] + ' C: ' + question['options']['C'] + ' D: ' + question['options']['D']}
-        ]
-    )
-
-    if len(completion.choices[0].message.content) > 1:
-        print(completion.choices[0].message.content[0])
-    else:
-        print(completion.choices[0].message.content)
-    print('correct answer:', question['correct_answer_idx'])
 
 
 
@@ -141,29 +120,8 @@ def normal_inference_allq(questions):
 
 
 
-def rag_inference(question, automerging_index):
-    automerging_retriever = automerging_index.as_retriever(similarity_top_k=12)
 
-    retriever = AutoMergingRetriever(automerging_retriever, automerging_index.storage_context, verbose=True)
-
-    rerank = SentenceTransformerRerank(top_n=6, model="BAAI/bge-reranker-base")
-
-    auto_merging_engine = RetrieverQueryEngine.from_args(retriever, node_postprocessors=[rerank])
-
-    auto_merging_response = auto_merging_engine.query(
-        'This is a multiple choice question. Choose the correct option, i.e., one of the options of A, B, C, or D. \n Question: ' + question['question'] + '\n Options \n A: ' + question['options']['A'] +
-             ' B: ' + question['options']['B'] + ' C: ' + question['options']['C'] + ' D: ' + question['options']['D']
-    )
-
-    if len(auto_merging_response.response) > 1:
-        print(auto_merging_response.response[0])
-    else:
-        print(auto_merging_response.response)
-    print('correct answer:', question['correct_answer_idx'])
-
-
-
-def rag_inference_allq(questions, automerging_index):
+def rag_inference_allq(questions, automerging_index, outputdir):
     final_df = pd.DataFrame([])
 
     automerging_retriever = automerging_index.as_retriever(similarity_top_k=12)
@@ -178,14 +136,20 @@ def rag_inference_allq(questions, automerging_index):
         question = questions[id]
 
         auto_merging_response = auto_merging_engine.query(
-            'This is a multiple choice question. Choose the correct option letter, i.e., one of these letters: A, B, C, or D. '
-            'In your answer, always mention the letter (A, B, C, or D) of the option that you think is correct. '
+            'This is a multiple choice question. Using the relevant context retrieved, choose the correct option out of the given options. Only use the retrieved information that is given to you, to answer the question. In your response, provide reasons why you chose this option.  '
+            # 'Using the context that I give you, choose the correct option out of the given options.  '
             '\n Question: ' + question['question'] + '\n Options \n A: ' + question['options']['A'] +
-                 ' B: ' + question['options']['B'] + ' C: ' + question['options']['C'] + ' D: ' + question['options']['D']
-        )
+                 ' B: ' + question['options']['B'] + ' C: ' + question['options']['C'] + ' D: ' + question['options']['D'])
 
+        # auto_merging_response = auto_merging_engine.query(
+        #     'This is a multiple choice question. Choose the correct option out of the given options, i.e., one of A, B, C, or D. '
+        #     'In your answer, always mention the letter (A, B, C, or D) of the option that you think is correct. '
+        #     '\n Question: ' + question['question'] + '\n Options \n A: ' + question['options']['A'] +
+        #          ' B: ' + question['options']['B'] + ' C: ' + question['options']['C'] + ' D: ' + question['options']['D'])
+        #
         ground_truth = question['correct_answer_idx']
         completion = auto_merging_response.response
+        first_node_retrieved = auto_merging_response.source_nodes[0].text
 
         if 'A:' in completion:
             prediction = 'A'
@@ -205,19 +169,23 @@ def rag_inference_allq(questions, automerging_index):
 
         data = {
             'q_num': [id + 1],
+            'USMLE_step': [question['step_num']],
             'prediction': [prediction],
             'ground_truth': [ground_truth],
             'assessment': [assessment],
-            'completion': [completion]
+            'completion': [completion],
+            'question': [question['question']],
+            'options': [question['options']]
         }
+        pdb.set_trace()
 
         # Create a DataFrame using the data
         df = pd.DataFrame(data)
         final_df = pd.concat([final_df, df], ignore_index=True)
 
-        final_df.to_csv('1k_pubmed_results_test.csv', index=False)
+        final_df.to_csv(outputdir, index=False)
 
-    final_df.to_csv('1k_pubmed_results_test.csv', index=False)
+    final_df.to_csv(outputdir, index=False)
 
 
 
@@ -233,9 +201,6 @@ def rag_index_builder(docdir="/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4
     nodes = node_parser.get_nodes_from_documents([document])
 
     leaf_nodes = get_leaf_nodes(nodes)
-    # nodes_by_id = {node.node_id: node for node in nodes}
-
-    # parent_node = nodes_by_id[leaf_nodes[30].parent_node.node_id]
 
     embed_model = HuggingFaceEmbedding(model_name="BAAI/bge-small-en-v1.5")
     llm = OpenAI(model="gpt-3.5-turbo")
@@ -277,53 +242,22 @@ def automerging_index_loader(indexdir):
 
 
 
-def evaluation_metrics(dfpath):
-    data = pd.read_csv(dfpath)
-
-    predictions = data['prediction']
-    ground_truth = data['ground_truth']
-    # Calculating accuracy
-    accuracy = accuracy_score(ground_truth, predictions)
-
-    # Calculating F1 score (weighted for multi-class)
-    f1 = f1_score(ground_truth, predictions, average='macro')
-    sensitivity = recall_score(ground_truth, predictions, average='macro')
-
-    try:
-        tn, fp, fn, tp = confusion_matrix(ground_truth, predictions)
-        specificity = tn / (tn + fp)
-    except:
-        pass
-
-    print(f"\nAccuracy: {accuracy * 100:.2f}%")
-    print(f"macro average F1 Score: {f1 * 100:.2f}%")
-    print(f"macro average sensitivity: {sensitivity * 100:.2f}%")
-    try:
-        print(f"macro average specificity: {specificity.mean() * 100:.2f}%")
-    except:
-        pass
-    print(f'total questions: {len(data)}')
 
 
 
 
 if __name__ == '__main__':
 
-    file_path = '/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/phrases_no_exclude_test.jsonl'
+    # file_path = '/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/phrases_no_exclude_test.jsonl'
+    file_path = '/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/test_chosen.jsonl'
     questions = parse_questions(file_path)
 
-    # normal_inference_allq(questions)
+    # automerging_index = rag_index_builder(docdir="/home/soroosh/Documents/datasets/LLM/rag-usmle/knowledge/USMLE_First_Aid_Step1",
+    #                   indexdir="/home/soroosh/Documents/datasets/LLM/rag-usmle/knowledge/USMLE_First_Aid_Step1")
 
-    # automerging_index = rag_index_builder(docdir="/home/soroosh/Documents/datasets/LLM/PubMed/oa_other/to_test",
-    #                   indexdir="/home/soroosh/Documents/datasets/LLM/PubMed/oa_other/index_to_test")
-
-    # automerging_index = automerging_index_loader("/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/index_train")
-    # automerging_index = automerging_index_loader("/home/soroosh/Documents/datasets/LLM/PubMed/oa_other/index_to_test")
-    # rag_inference_allq(questions, automerging_index)
+    # automerging_index = automerging_index_loader("/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/index_test")
+    automerging_index = automerging_index_loader("/home/soroosh/Documents/datasets/LLM/rag-usmle/knowledge/USMLE_First_Aid_Step1")
 
 
-    # normal_inference(question)
-    # rag_inference(question, automerging_index)
-
-    evaluation_metrics('/home/soroosh/Documents/Repositories/medrag/1k_pubmed_results_test.csv')
-    # evaluation_metrics('/home/soroosh/Documents/Repositories/medrag/normal_results_test.csv')
+    # normal_inference_allq(question)
+    rag_inference_allq(questions=questions, automerging_index=automerging_index, outputdir='results/temp.csv')

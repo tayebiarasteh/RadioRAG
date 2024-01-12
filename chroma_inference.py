@@ -62,6 +62,7 @@ class Chroma_rag:
                 correct_answer = item.get('answer', '')
                 correct_answer_idx = item.get('answer_idx', '')
                 step_num = item.get('meta_info', '')
+                metamap_phrases = item.get('metamap_phrases', '')
                 q_num += 1
 
                 # Construct a dictionary for each question
@@ -71,6 +72,7 @@ class Chroma_rag:
                     'options': options,
                     'correct_answer': correct_answer,
                     'correct_answer_idx': correct_answer_idx,
+                    'metamap_phrases': metamap_phrases,
                     'step_num': step_num
                 }
                 questions.append(question_info)
@@ -127,23 +129,29 @@ class Chroma_rag:
         for id in tqdm(range(len(questions))):
             question = questions[id]
 
-            query = ('Question: ' + question['question'] + '\n Options \n \'AAA\': ' + question['options']['A'] +
-                     ' \'BBB\': ' + question['options']['B'] + ' \'CCC\': ' + question['options']['C'] + ' \'DDD\': ' + question['options']['D'])
-            # results = self.chroma_collection.query(query_texts=[question['question']], n_results=self.num_nearest_docs)
+            query = question['question']
+
             results = self.chroma_collection.query(query_texts=[query], n_results=self.num_nearest_docs, include=['documents', 'embeddings'])
 
-            # visualization
-            self.rag_visualizer(query, results)
-            pdb.set_trace()
-
             retrieved_documents = results['documents'][0]
-            information = "\n\n".join(retrieved_documents)
+            information = "\n".join(retrieved_documents)
+            # print('\n', information)
+
+            # visualization
+            self.rag_visualizer(query, results, question['q_num'])
 
             messages = [
                 {"role": "system",
-                    "content": "This is a multiple choice question from UMSLE medical exam. Answer the question by choosing the correct option letter, i.e., one of these letters: AAA, BBB, CCC, or DDD."
-                               "You will be shown the question, and the relevant information from the source text book of this exam."},
-                {"role": "user", "content": f"Question: {query}. \n Information: {information}"}
+                 "content": "You are a helpful expert medical research assistant. Your users are asking medical questions from the United States Medical Licensing Examination. "
+                            "Questions are multiple choice, all with 4 options. Answer the question by choosing the correct option letter, i.e., one of these letters: AAA, BBB, CCC, or DDD."
+                            "User gives you the question and the relevant information from the source text book of this exam. Do not explain your reasoning. "
+                            "Your response should be in this format: The correct answer is option {AAA or BBB or CCC or DDD or None}. Only answer the question based on this information. "
+                            "If the given information is not sufficient, choose 'None'. "},
+                {"role": "user",
+                 "content": f"Information: {information}" + f"\nQuestion: {query}" + '\n Options: \n \'AAA\': ' +
+                            question['options']['A'] +
+                            ' \'BBB\': ' + question['options']['B'] + ' \'CCC\': ' + question['options'][
+                                'C'] + ' \'DDD\': ' + question['options']['D']}
             ]
 
             response = openai_client.chat.completions.create(model=self.model, messages=messages)
@@ -171,8 +179,11 @@ class Chroma_rag:
 
             messages = [
                 {"role": "system",
-                 "content": "This is a multiple choice question from the USMLE medical exam. Answer the question by choosing the correct option letter, i.e., one of these letters: AAA, BBB, CCC, or DDD."
-                            "You will be shown the question, and the relevant information from the source text book of this exam."},
+                 "content": "You are a helpful expert medical research assistant. Your users are asking medical questions from the United States Medical Licensing Examination. "
+                            "Questions are multiple choice, all with 4 options. Answer the question by choosing the correct option letter, i.e., one of these letters: AAA, BBB, CCC, or DDD."
+                            "User gives you the question and the relevant information from the source text book of this exam. Do not explain your reasoning. "
+                            "Your response should be in this format: The correct answer is option {AAA or BBB or CCC or DDD or None}. Only answer the question based on this information. "
+                            "If the given information is not sufficient, choose 'None'. "},
                 {"role": "user",
                  "content": f"Information: {information}" + f"\nQuestion: {original_query}" + '\n Options \n \'AAA\': ' +
                             question['options']['A'] +
@@ -216,9 +227,9 @@ class Chroma_rag:
             'prediction': [prediction],
             'ground_truth': [ground_truth],
             'assessment': [assessment],
-            'completion': [completion],
             'question': [question['question']],
-            'options': [question['options']]
+            'options': [question['options']],
+            'completion': [completion]
         }
         # Create a DataFrame using the data
         new_df = pd.DataFrame(data)
@@ -250,18 +261,18 @@ class Chroma_rag:
 
 
 
-    def rag_visualizer(self, query, results):
+    def rag_visualizer(self, query, results, q_num):
 
         embeddings = self.chroma_collection.get(include=['embeddings'])['embeddings']
         umap_transform = umap.UMAP(random_state=0, transform_seed=0).fit(embeddings)
 
         # projected_dataset_embeddings
-        umap_embeddings = np.empty((len(embeddings),2))
-        for i, embedding in enumerate(tqdm(embeddings)):
-            umap_embeddings[i] = umap_transform.transform([embedding])
-        projected_dataset_embeddings = umap_embeddings
-        np.save('/home/soroosh/Documents/Repositories/medrag/db/first_aid_client/projected_dataset_embeddings.npy', projected_dataset_embeddings)
-        # projected_dataset_embeddings = np.load('/home/soroosh/Documents/Repositories/medrag/db/first_aid_client/projected_dataset_embeddings.npy')
+        # umap_embeddings = np.empty((len(embeddings),2))
+        # for i, embedding in enumerate(tqdm(embeddings)):
+        #     umap_embeddings[i] = umap_transform.transform([embedding])
+        # projected_dataset_embeddings = umap_embeddings
+        # np.save('/home/soroosh/Documents/Repositories/medrag/db/first_aid_client/projected_dataset_embeddings.npy', projected_dataset_embeddings)
+        projected_dataset_embeddings = np.load('/home/soroosh/Documents/Repositories/medrag/db/first_aid_client/projected_dataset_embeddings.npy')
 
 
         query_embedding = self.embedding_function([query])[0]
@@ -288,6 +299,8 @@ class Chroma_rag:
         plt.gca().set_aspect('equal', 'datalim')
         plt.title(f'{query}')
         plt.axis('off')
+        # plt.show()
+        plt.savefig('results/' + str(q_num) + '.png')
 
 
 
@@ -295,11 +308,11 @@ class Chroma_rag:
 
 
 if __name__ == '__main__':
-    test_path = '/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/phrases_no_exclude_test.jsonl'
-    # test_path = '/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/test_chosen.jsonl'
+    # test_path = '/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/4_options/phrases_no_exclude_test.jsonl'
+    test_path = '/home/soroosh/Documents/datasets/LLM/MedQA-USMLE/test_chosen.jsonl'
 
     chromaa = Chroma_rag(index_path="/home/soroosh/Documents/datasets/LLM/rag-usmle/knowledge/USMLE_First_Aid_Step1/USMLE Step 1 2023.pdf",
-                         outputdir='results/chroma_expansion_full_test.csv', test_path=test_path, model="gpt-3.5-turbo",
+                         outputdir='results/chroma_8_test.csv', test_path=test_path, model="gpt-3.5-turbo",
                          chunk_size=1000, tokens_per_chunk=256, chunk_overlap=0, num_nearest_docs=5)
     questions = chromaa.USMLE_parse_questions()
     chromaa.data_preprocessing(load=True, client_name='first_aid_client')

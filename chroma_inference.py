@@ -43,9 +43,12 @@ class Chroma_rag:
         self.model = model
         self.test_path = test_path
         self.outputdir = outputdir
+        self.embedding_function = SentenceTransformerEmbeddingFunction()
+
 
     def USMLE_parse_questions(self):
         questions = []
+        q_num = 0
 
         # Read the file line by line
         with open(self.test_path, 'r') as file:
@@ -59,9 +62,11 @@ class Chroma_rag:
                 correct_answer = item.get('answer', '')
                 correct_answer_idx = item.get('answer_idx', '')
                 step_num = item.get('meta_info', '')
+                q_num += 1
 
                 # Construct a dictionary for each question
                 question_info = {
+                    'q_num': q_num,
                     'question': question,
                     'options': options,
                     'correct_answer': correct_answer,
@@ -73,39 +78,46 @@ class Chroma_rag:
         return questions
 
 
-    def data_preprocessing(self):
-        reader = PdfReader(self.index_path)
-        pdf_texts = [p.extract_text().strip() for p in tqdm(reader.pages)]
+    def data_preprocessing(self, load=True, client_name='first_aid_client'):
 
-        # Filter the empty strings
-        pdf_texts = [text for text in pdf_texts if text]
+        if load:
+            chroma_client = chromadb.PersistentClient(path="db/" + client_name)
+            self.chroma_collection = chroma_client.get_collection("USMLE_First_Aid_Step_1_2023", embedding_function=self.embedding_function)
+        else:
+            print('building the index...\n')
+            reader = PdfReader(self.index_path)
+            pdf_texts = [p.extract_text().strip() for p in tqdm(reader.pages)]
 
-        character_splitter = RecursiveCharacterTextSplitter(
-            separators=["\n\n", "\n", ". ", " ", ""],
-            chunk_size=self.chunk_size,
-            chunk_overlap=self.chunk_overlap)
-        character_split_texts = character_splitter.split_text('\n\n'.join(pdf_texts))
+            # Filter the empty strings
+            pdf_texts = [text for text in pdf_texts if text]
 
-        print(f"\nTotal chunks: {len(character_split_texts)}")
+            character_splitter = RecursiveCharacterTextSplitter(
+                separators=["\n\n", "\n", ". ", " ", ""],
+                chunk_size=self.chunk_size,
+                chunk_overlap=self.chunk_overlap)
+            character_split_texts = character_splitter.split_text('\n\n'.join(pdf_texts))
 
-        token_splitter = SentenceTransformersTokenTextSplitter(chunk_overlap=self.chunk_overlap, tokens_per_chunk=self.tokens_per_chunk)
+            print(f"\nTotal chunks (character split): {len(character_split_texts)}")
 
-        token_split_texts = []
-        for text in character_split_texts:
-            token_split_texts += token_splitter.split_text(text)
+            token_splitter = SentenceTransformersTokenTextSplitter(chunk_overlap=self.chunk_overlap, tokens_per_chunk=self.tokens_per_chunk)
 
-        print(f"\nTotal chunks: {len(token_split_texts)}")
+            token_split_texts = []
+            for text in character_split_texts:
+                token_split_texts += token_splitter.split_text(text)
 
-        embedding_function = SentenceTransformerEmbeddingFunction()
+            print(f"Total chunks (token split): {len(token_split_texts)}")
 
-        chroma_client = chromadb.Client()
-        self.chroma_collection = chroma_client.create_collection("USMLE_First_Aid_Step_1_2023",
-                                                            embedding_function=embedding_function)
 
-        ids = [str(i) for i in range(len(token_split_texts))]
+            # chroma_client = chromadb.Client()
+            chroma_client = chromadb.PersistentClient(path="db/" + client_name)
+            self.chroma_collection = chroma_client.create_collection("USMLE_First_Aid_Step_1_2023",
+                                                                embedding_function=self.embedding_function)
 
-        self.chroma_collection.add(ids=ids, documents=token_split_texts)
-        self.chroma_collection.count()
+            ids = [str(i) for i in range(len(token_split_texts))]
+
+            self.chroma_collection.add(ids=ids, documents=token_split_texts)
+            self.chroma_collection.count()
+            print('\nbuilding index done\n')
 
 
     def rag_inference_simple(self, questions):
@@ -117,7 +129,13 @@ class Chroma_rag:
 
             query = ('Question: ' + question['question'] + '\n Options \n \'AAA\': ' + question['options']['A'] +
                      ' \'BBB\': ' + question['options']['B'] + ' \'CCC\': ' + question['options']['C'] + ' \'DDD\': ' + question['options']['D'])
-            results = self.chroma_collection.query(query_texts=[question['question']], n_results=self.num_nearest_docs)
+            # results = self.chroma_collection.query(query_texts=[question['question']], n_results=self.num_nearest_docs)
+            results = self.chroma_collection.query(query_texts=[query], n_results=self.num_nearest_docs, include=['documents', 'embeddings'])
+
+            # visualization
+            self.rag_visualizer(query, results)
+            pdb.set_trace()
+
             retrieved_documents = results['documents'][0]
             information = "\n\n".join(retrieved_documents)
 
@@ -193,6 +211,7 @@ class Chroma_rag:
             assessment = 0
 
         data = {
+            'q_num': [question['q_num']],
             'USMLE_step': [question['step_num']],
             'prediction': [prediction],
             'ground_truth': [ground_truth],
@@ -231,89 +250,44 @@ class Chroma_rag:
 
 
 
+    def rag_visualizer(self, query, results):
+
+        embeddings = self.chroma_collection.get(include=['embeddings'])['embeddings']
+        umap_transform = umap.UMAP(random_state=0, transform_seed=0).fit(embeddings)
+
+        # projected_dataset_embeddings
+        umap_embeddings = np.empty((len(embeddings),2))
+        for i, embedding in enumerate(tqdm(embeddings)):
+            umap_embeddings[i] = umap_transform.transform([embedding])
+        projected_dataset_embeddings = umap_embeddings
+        np.save('/home/soroosh/Documents/Repositories/medrag/db/first_aid_client/projected_dataset_embeddings.npy', projected_dataset_embeddings)
+        # projected_dataset_embeddings = np.load('/home/soroosh/Documents/Repositories/medrag/db/first_aid_client/projected_dataset_embeddings.npy')
 
 
-def rag_visualizer():
-
-    reader = PdfReader("/home/soroosh/Documents/datasets/LLM/rag-usmle/knowledge/USMLE_First_Aid_Step1/USMLE Step 1 2023.pdf")
-    pdf_texts = [p.extract_text().strip() for p in tqdm(reader.pages)]
-
-    # Filter the empty strings
-    pdf_texts = [text for text in pdf_texts if text]
-
-
-    character_splitter = RecursiveCharacterTextSplitter(
-        separators=["\n\n", "\n", ". ", " ", ""],
-        chunk_size=1000,
-        chunk_overlap=0)
-    character_split_texts = character_splitter.split_text('\n\n'.join(pdf_texts))
-
-    print(f"\nTotal chunks: {len(character_split_texts)}")
-
-    token_splitter = SentenceTransformersTokenTextSplitter(chunk_overlap=0, tokens_per_chunk=256)
-
-    token_split_texts = []
-    for text in character_split_texts:
-        token_split_texts += token_splitter.split_text(text)
-
-    print(f"\nTotal chunks: {len(token_split_texts)}")
-
-    embedding_function = SentenceTransformerEmbeddingFunction()
-
-    chroma_client = chromadb.Client()
-    chroma_collection = chroma_client.create_collection("USMLE_First_Aid_Step_1_2023", embedding_function=embedding_function)
-
-    ids = [str(i) for i in range(len(token_split_texts))]
-
-    chroma_collection.add(ids=ids, documents=token_split_texts)
-    chroma_collection.count()
-
-    embeddings = chroma_collection.get(include=['embeddings'])['embeddings']
-    umap_transform = umap.UMAP(random_state=0, transform_seed=0).fit(embeddings)
-
-    projected_dataset_embeddings = project_embeddings(embeddings, umap_transform)
-
-    plt.figure()
-    plt.scatter(projected_dataset_embeddings[:, 0], projected_dataset_embeddings[:, 1], s=10)
-    plt.gca().set_aspect('equal', 'datalim')
-    plt.title('Projected Embeddings')
-    plt.axis('off')
-
-    query = "What is the total revenue?"
-
-    results = chroma_collection.query(query_texts=query, n_results=5, include=['documents', 'embeddings'])
-
-    retrieved_documents = results['documents'][0]
-
-    query_embedding = embedding_function([query])[0]
-    retrieved_embeddings = results['embeddings'][0]
-
-    projected_query_embedding = project_embeddings([query_embedding], umap_transform)
-    projected_retrieved_embeddings = project_embeddings(retrieved_embeddings, umap_transform)
-
-    # Plot the projected query and retrieved documents in the embedding space
-    plt.figure()
-    plt.scatter(projected_dataset_embeddings[:, 0], projected_dataset_embeddings[:, 1], s=10, color='gray')
-    plt.scatter(projected_query_embedding[:, 0], projected_query_embedding[:, 1], s=150, marker='X', color='r')
-    plt.scatter(projected_retrieved_embeddings[:, 0], projected_retrieved_embeddings[:, 1], s=100, facecolors='none',
-                edgecolors='g')
-
-    plt.gca().set_aspect('equal', 'datalim')
-    plt.title(f'{query}')
-    plt.axis('off')
-
-    query = "What is the strategy around artificial intelligence (AI) ?"
-    results = chroma_collection.query(query_texts=query, n_results=5, include=['documents', 'embeddings'])
-
-    retrieved_documents = results['documents'][0]
+        query_embedding = self.embedding_function([query])[0]
+        # project query embedding
+        umap_embeddings = np.empty((len([query_embedding]),2))
+        for i, embedding in enumerate([query_embedding]):
+            umap_embeddings[i] = umap_transform.transform([embedding])
+        projected_query_embedding = umap_embeddings
 
 
+        retrieved_embeddings = results['embeddings'][0]
+        # project embeddings
+        umap_embeddings = np.empty((len(retrieved_embeddings),2))
+        for i, embedding in enumerate(retrieved_embeddings):
+            umap_embeddings[i] = umap_transform.transform([embedding])
+        projected_retrieved_embeddings = umap_embeddings
 
-def project_embeddings(embeddings, umap_transform):
-    umap_embeddings = np.empty((len(embeddings),2))
-    for i, embedding in enumerate(tqdm(embeddings)):
-        umap_embeddings[i] = umap_transform.transform([embedding])
-    return umap_embeddings
+        # Plot the projected query and retrieved documents in the embedding space
+        plt.figure()
+        plt.scatter(projected_dataset_embeddings[:, 0], projected_dataset_embeddings[:, 1], s=10, color='gray')
+        plt.scatter(projected_query_embedding[:, 0], projected_query_embedding[:, 1], s=150, marker='X', color='r')
+        plt.scatter(projected_retrieved_embeddings[:, 0], projected_retrieved_embeddings[:, 1], s=100,
+                    facecolors='none', edgecolors='g')
+        plt.gca().set_aspect('equal', 'datalim')
+        plt.title(f'{query}')
+        plt.axis('off')
 
 
 
@@ -328,6 +302,6 @@ if __name__ == '__main__':
                          outputdir='results/chroma_expansion_full_test.csv', test_path=test_path, model="gpt-3.5-turbo",
                          chunk_size=1000, tokens_per_chunk=256, chunk_overlap=0, num_nearest_docs=5)
     questions = chromaa.USMLE_parse_questions()
-    chromaa.data_preprocessing()
+    chromaa.data_preprocessing(load=True, client_name='first_aid_client')
     chromaa.rag_inference_simple(questions)
-    chromaa.rag_inference_with_expansion(questions)
+    # chromaa.rag_inference_with_expansion(questions)

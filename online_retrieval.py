@@ -22,6 +22,7 @@ import requests
 from bs4 import BeautifulSoup
 import webbrowser
 import re
+import bs4
 
 from langchain import hub
 from langchain.text_splitter import RecursiveCharacterTextSplitter
@@ -80,13 +81,22 @@ def simplified_radiopaedia_url_finder(search_term='radiology'):
     search_term = search_term.replace(" ", "+")
 
     output_links = []
-    search_url = "https://radiopaedia.org/search?scope=articles&commit=Search&q=" + search_term
+    # search_url = "https://radiopaedia.org/search?scope=articles&commit=Search&q=" + search_term
+    search_url = "https://www.google.com/search?q=radiopaedia.org+" + search_term
 
-    # Perform the HTTP request to get the search results page
+    # Make the GET request to Google Custom Search JSON API
     response = requests.get(search_url)
+    results = response.json()
 
-    # Parse the HTML content of the page
-    soup = BeautifulSoup(response.text, 'html.parser')
+    # Filter for radiopaedia.org articles
+    radiopaedia_links = [item['link'] for item in results.get('items', []) if 'radiopaedia.org' in item.get('link', '')]
+
+    # # Perform the HTTP request to get the search results page
+    # response = requests.get(search_url)
+    #
+    # # Parse the HTML content of the page
+    # soup = BeautifulSoup(response.text, 'html.parser')
+    pdb.set_trace()
 
     article_links = soup.find_all('a', class_='search-result-article', limit=10)
 
@@ -189,33 +199,19 @@ def keyword_extractor(query):
     return keywords
 
 
-def topic_extractor(query):
-    messages = [
-        {
-            "role": "system",
-            "content": "You are a helpful expert medical research assistant. I have a medical question, particularly in the field of radiology. Name the topic of this question. Your proposed name should be only one entity, without any signs or symbols. Also, the name should contain up to three words only."
-
-                       "Example question = I’m looking at a non-contrast CT of the head of a patient after trauma. I see a large biconvex structure in the left frontotemporal region. What is the most likely diagnosis? Name one diagnosis for it."
-                       "Example answer = epidural hematoma"
-        },
-        {"role": "user", "content": query}
-    ]
-
-    response = openai_client.chat.completions.create(
-        model="gpt-3.5-turbo",
-        messages=messages,
-    )
-    content = response.choices[0].message.content
-    content = content.split("\n")
-
-    return content[0]
-
 
 def vectorstore_adder(url):
+
     loader = WebBaseLoader(web_paths=(url,),
-    )
+       bs_kwargs=dict(
+           parse_only=bs4.SoupStrainer(
+               class_=("body user-generated-content")
+           )
+       ),
+       )
 
     docs = loader.load()
+
     newpage_content = re.sub(r'\s*\n+\s*', '\n', docs[0].page_content).strip()
     # replace multiple spaces with a single space in each line
     cleaned_document = re.sub(r'\s{2,}', ' ', newpage_content)
@@ -233,20 +229,11 @@ def vectorstore_adder(url):
 def main_rag_single(question="What does malignant mean?", llm_name="gpt-3.5-turbo", llm_temperature=0,
                embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200):
 
-    # keywords = keyword_extractor(query=question)
-    # print('keywords:', keywords)
-    # keywords = ['biconvex structure', ' left frontotemporal region', ' non-contrast CT', ' head trauma']
-    # urls = radiopaedia_url_finder(keywords=keywords)
+    keywords = keyword_extractor(query=question)
+    print('keywords:', keywords)
+    urls = radiopaedia_url_finder(keywords=keywords)
 
-    topic = topic_extractor(query=question)
-    topic = 'Pulmonary Nodule Distributions, Differential Diagnoses'
-
-    # if topic has more than 3 words, cut it
-    topic = ' '.join(topic.split()[:3])
-    print('topic:', topic)
-    pdb.set_trace()
-
-    urls = simplified_radiopaedia_url_finder(search_term=topic)
+    # urls = ['https://radiopaedia.org/articles/rugger-jersey-spine-hyperparathyroidism-1', 'https://radiopaedia.org/articles/reverse-rugger-jersey-spine']
     print('URLs:', urls)
 
     full_docs = []
@@ -321,14 +308,9 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
     q_nums = df['Q-Num'].tolist()
 
     for idx, question in enumerate(tqdm(questions)):
+        keywords = keyword_extractor(query=question)
+        urls = radiopaedia_url_finder(keywords=keywords)
 
-        topic = topic_extractor(query=question)
-        # topic = 'coronary artery disease'
-        # print('\ntopic:', topic)
-        # if topic has more than 3 words, cut it
-        # topic = ' '.join(topic.split()[:3])
-
-        urls = simplified_radiopaedia_url_finder(search_term=topic)
         # print('URLs:', urls)
 
         full_docs = []
@@ -393,7 +375,7 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
 
         row_to_update = df[df['Q-Num'] == q_nums[idx]].index
         df.loc[row_to_update, 'RAG GPT-3.5-turbo'] = completion
-        df.loc[row_to_update, 'GPT3.5 created topic for RAG'] = topic
+        df.loc[row_to_update, 'GPT3.5 created keywords for RAG'] = keywords
         df.loc[row_to_update, 'Sources for RAG'] = ', '.join(sources)
         df.to_csv(updated_file_path, index=False)
 
@@ -404,15 +386,16 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
 
 
 if __name__ == '__main__':
-    question = 'What are possible distributions of pumonary nodules? Name one differential diagnosis for each distribution.'
+    question = 'I see a lesion in an MRI of the liver that is slightly hyperintense on T2 and hypointense on T1 relative to the surrounding liver parenchyma. The lesion shows heterogenous arterial enhancement and a washout in the venous phase. The lesion shows a central scar on T2w imaging. What is the most likely diagnosis?'
+    # question = 'I see prominent endplate densities at multiple contiguous vertebral levels on a sagittal X-ray of the spine and a well-defined lesion of the sixth rib on a chest X-ray. What is the most likely underlying condition?'
     # simplified_online_rag(question="What does malignant mean?")
     # radiopaedia_url_finder(keywords=['biconvex structure', ' left frontotemporal region', ' non-contrast CT', ' trauma'])
 
     # keywords = keyword_extractor(query=q3)
     # pdb.set_trace()
     # print(keywords)
-    # main_rag_single(question=question, llm_name="gpt-3.5-turbo", llm_temperature=0,
-    #                 embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200)
+    main_rag_single(question=question, llm_name="gpt-3.5-turbo", llm_temperature=0,
+                    embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200)
 
-    main_rag(csv_path='results_radrag.csv', llm_name="gpt-3.5-turbo", llm_temperature=0,
-             embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200)
+    # main_rag(csv_path='results_radrag.csv', llm_name="gpt-3.5-turbo", llm_temperature=0,
+    #          embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200)

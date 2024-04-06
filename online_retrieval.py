@@ -17,6 +17,10 @@ from openai import OpenAI
 import numpy as np
 import matplotlib.pyplot as plt
 from langchain.docstore.document import Document
+from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
+from sklearn.utils import resample
+from scipy.stats import ttest_ind
+
 
 import requests
 from bs4 import BeautifulSoup
@@ -72,6 +76,17 @@ def radiopaedia_url_finder(keywords=['biconvex structure', ' CT']):
         for link in article_links:
             article_url = f"https://radiopaedia.org{link['href']}"
             output_links.append(article_url)
+            # temp_response = requests.get(article_url)
+            # temp_soup = BeautifulSoup(temp_response.text, 'html.parser')
+            # templinks = temp_soup.find_all(class_='incoming-links expandable', limit=5)
+            # try:
+            #     templinks = templinks[0].find_all('a', limit=3)
+            #     for templink in templinks:
+            #         temparticle_url = f"https://radiopaedia.org{templink['href']}"
+            #         output_links.append(temparticle_url)
+            # except:
+            #     continue
+
 
 
     # for search_term in keywords:
@@ -164,15 +179,15 @@ def keyword_extractor(query):
     messages = [
         {
             "role": "system",
-            "content": "You are a helpful expert medical research assistant. I have a question in the field of radiology. Give me keywords based on it, in a way to be used in online searching for scientific articles about it. Give me up to five sets of representative keywords. The keywords should be scientific and radiological terms."
+            "content": "You are a helpful expert medical research assistant. I have a medical question, particularly in the field of radiology. I want you to summarize the question to extract the keywords from it, in a way to be used in online searches for scientific articles about it. Return at most 5 keywords. ONLY return the most representative keywords. The keywords should be scientifically radiological."
             
-            "Example question 1: I am looking at a prostate MRI and see a lesion in the right posterolateral peripheral zone. The lesion is hypointense in T2 imaging, hyperintense in DWI, hypointense in ADC and has a strong and early signal enhancement after contrast administration. What kind of lesion could this be?"
-            "Example completion 1: hypointense T2; hyperintense DWI; hypointense ADC; prostate lesion; right posterolateral peripheral"
+            "Fist-Example-Question = {I am looking at a prostate MRI and see a lesion in the right posterolateral peripheral zone. The lesion is hypointense in T2 imaging, hyperintense in DWI, hypointense in ADC and has a strong and early signal enhancement after contrast administration. What kind of lesion could this be?}"
+            "Fist-Example-Completion = {hypointense T2; hyperintense DWI; hypointense ADC; prostate lesion; right posterolateral peripheral}"
             
-            "Example question 2: A 9 month-old patient presents with sudden lower abdominal pain, nausea and vomiting. The patient has a recent history of a respiratory infection. Ultrasound shows a target-sign in the right lower quadrant. What is the most likely diagnosis?"
-            "Example completion 2: lower abdominal pain; nausea and vomiting; respiratory infection; ultrasound target sign; right lower quadrant"
+            "Second-Example-Question = {A 9 month-old patient presents with sudden lower abdominal pain, nausea and vomiting. The patient has a recent history of a respiratory infection. Ultrasound shows a target-sign in the right lower quadrant. What is the most likely diagnosis?}"
+            "Second-Example-Completion = {lower abdominal pain; nausea and vomiting; respiratory infection; ultrasound target sign; right lower quadrant}"
 
-            "Completion template: {keywords separated by semicolon}"
+            "Completion Template = {keywords separated by semicolon}"
         },
         {"role": "user", "content": query}
     ]
@@ -209,19 +224,25 @@ def question_summarizer(query):
 
 def vectorstore_adder(url):
 
-    loader = WebBaseLoader(web_paths=(url,),
-       bs_kwargs=dict(
-           parse_only=bs4.SoupStrainer(
-               class_=("body user-generated-content")
-           )
-       ),
-       )
+    conttt = ''
+    while conttt == '':
+        loader = WebBaseLoader(web_paths=(url,),bs_kwargs=dict(parse_only=bs4.SoupStrainer(class_=("body user-generated-content"))),)
+        docs = loader.load()
+        conttt = docs[0].page_content
 
-    docs = loader.load()
+    # cleaned_document = ''
+    # while cleaned_document == '':
+    #     response = requests.get(url)
+    #     soup = BeautifulSoup(response.text, 'html.parser')
+    #     docs = soup.find_all('div', class_='body user-generated-content')
+    #     # cleaned_document = ' '.join([element.get_text(strip=True) for element in docs])
+    #     extracted_texts = [element.get_text() for element in docs]
+    #     cleaned_document = '\n'.join([text.strip() for text in extracted_texts])
 
     newpage_content = re.sub(r'\s*\n+\s*', '\n', docs[0].page_content).strip()
     # replace multiple spaces with a single space in each line
     cleaned_document = re.sub(r'\s{2,}', ' ', newpage_content)
+
     new_doc = Document(
         page_content=cleaned_document,
         metadata={
@@ -431,9 +452,10 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
     for idx, question in enumerate(tqdm(questions)):
         keywords = keyword_extractor(query=question)
         keywords = keywords[:5]
-        # print(keywords)
+        print(keywords)
         urls = radiopaedia_url_finder(keywords=keywords)
-        # print(urls)
+        urls = list(set(urls))
+        print(len(urls))
 
         full_docs = []
         for url in urls:
@@ -443,12 +465,13 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
         # Split
         text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
         splits = text_splitter.split_documents(full_docs)
+        print(len(splits))
 
-        print("\nCreating the vectorstore...")
+        # print("\nCreating the vectorstore...")
         # Embed
         vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
         # vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
-        print("The vectorstore created!")
+        # print("The vectorstore created!")
 
 
         retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
@@ -533,7 +556,46 @@ def reciprocal_rank_fusion(results: list[list], k=60):
 
 
 
+def evaluation():
 
+    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/Almanac radiology/output_results_radrag.csv'
+    data = pd.read_csv(file_path)
+
+    rag = data['Eval_RAG'].tolist()
+    gpt3 = data['Eval_GPT-3.5'].tolist()
+    gpt4 = data['Eval_GPT-4'].tolist()
+
+    # Perform bootstrapping on both datasets to get accuracy distributions
+    accuracy_rag = bootstrap_accuracy(np.array(rag))
+    accuracy_gpt3 = bootstrap_accuracy(np.array(gpt3))
+    accuracy_gpt4 = bootstrap_accuracy(np.array(gpt4))
+
+    # mean_accuracy_system1, std_accuracy_system1 = rag.mean(), rag.std()
+    # mean_accuracy_system2, std_accuracy_system2 = gpt3.mean(), gpt3.std()
+
+    # Use a t-test to compare the two systems' accuracies
+    t_stat_gpt3, p_value_gpt3 = ttest_ind(accuracy_rag, accuracy_gpt3)
+    t_stat_gpt4, p_value_gpt4 = ttest_ind(accuracy_rag, accuracy_gpt4)
+
+    # Output the results
+    print(f"Results from 1000 iterations of bootstrapping (p-values using two-tailed unpaired t-test) for {len(rag)} questions:\n")
+    print(f"RAG (using GPT-3.5-turbo) Accuracy: {accuracy_rag.mean():.3f} ± {accuracy_rag.std():.3f}")
+    print(f"GPT-3.5-turbo Accuracy: {accuracy_gpt3.mean():.3f} ± {accuracy_gpt3.std():.3f}")
+    print(f"GPT-4 Accuracy: {accuracy_gpt4.mean():.3f} ± {accuracy_gpt4.std():.3f}")
+    print(f"P-value (RAG vs. GPT-3.5-turbo): {p_value_gpt3:.3f}")
+    print(f"P-value (RAG vs. GPT-4): {p_value_gpt4:.3f}")
+
+
+# Function to bootstrap accuracy and calculate its distribution
+def bootstrap_accuracy(data, n_iterations=1000):
+    accuracies = []
+    for _ in range(n_iterations):
+        # Sample with replacement
+        sample = resample(data)
+        # Calculate accuracy (proportion of 1s)
+        accuracy = sample.mean()
+        accuracies.append(accuracy)
+    return np.array(accuracies)
 
 
 
@@ -557,5 +619,7 @@ if __name__ == '__main__':
     # main_rag_single_fusion(question=question, llm_name="gpt-3.5-turbo", llm_temperature=0,
     #                 embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200)
 
-    main_rag(csv_path='results_radrag.csv', llm_name="gpt-3.5-turbo", llm_temperature=0,
-             embedding_func=HuggingFaceEmbeddings(), chunk_size=512, chunk_overlap=100)
+    # main_rag(csv_path='results_radrag.csv', llm_name="gpt-3.5-turbo", llm_temperature=0,
+    #          embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=250)
+
+    evaluation()

@@ -599,6 +599,15 @@ def bootstrap_accuracy(data, n_iterations=1000):
 
 
 
+
+
+
+
+
+
+
+
+
 if __name__ == '__main__':
     # question = 'I see a lesion in an MRI of the liver that is slightly hyperintense on T2 and hypointense on T1 relative to the surrounding liver parenchyma. The lesion shows heterogenous arterial enhancement and a washout in the venous phase. The lesion shows a central scar on T2w imaging. What is the most likely diagnosis?'
     # question = 'I see prominent endplate densities at multiple contiguous vertebral levels on a sagittal X-ray of the spine and a well-defined lesion of the sixth rib on a chest X-ray. What is the most likely underlying condition?'

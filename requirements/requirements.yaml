@@ -15,22 +15,24 @@ dependencies:
   - jupyter
   - pip
   - pip:
-    - llama-index=0.7.2
-    - langchain=0.0.344
-    - transformers=4.30.0
-    - tornado=6.3.3
-    - openai=1.3.6
-    - numpy=1.26.0
-    - pandas=2.1.3
-    - protobuf=3.20.0
-    - psutil=5.9.0
-    - lxml=4.9.3
-    - accelerate=0.25.0
-    - trulens=0.13.4
-    - requests=2.31.0
-    - nltk=3.8.1
-    - huggingface-hub=0.19.4
-    - bitsandbytes=0.41.2
-    - pypdf=3.17.1
-    - sentence-transformers=2.2.2
+    - chromadb
+    - umap-learn
+    - python-dotenv
+    - langchain
+    - transformers
+    - tornado
+    - openai
+    - numpy
+    - pandas
+    - protobuf
+    - psutil
+    - lxml
+    - accelerate
+    - trulens
+    - requests
+    - nltk
+    - huggingface-hub
+    - bitsandbytes
+    - pypdf
+    - sentence-transformers
     - json

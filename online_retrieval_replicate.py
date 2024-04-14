@@ -79,13 +79,14 @@ def main_rag(csv_path, llm_temperature=0, llm_name="mistral-7b", embedding_func=
     )
 
     df = pd.read_csv(csv_path)
-    updated_file_path = 'output_' + csv_path
+    # updated_file_path = 'output_' + csv_path
+    updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
 
     for idx, question in enumerate(tqdm(questions)):
         working_df = df[df['Q-Num'] == q_nums[idx]]
-        keywords_str = working_df['Keywords_GPT3.5'].values[0]
+        keywords_str = working_df['Keywords_GPT4'].values[0]
         keywords = eval(keywords_str)
 
         if len(keywords) > 5:
@@ -166,7 +167,8 @@ def main_rag(csv_path, llm_temperature=0, llm_name="mistral-7b", embedding_func=
 def main_noRAG(csv_path, llm_name="mistral-7b", llm_temperature=0.0, max_length=512, top_p=1):
 
     df = pd.read_csv(csv_path)
-    updated_file_path = 'output_' + csv_path
+    # updated_file_path = 'output_' + csv_path
+    updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
 
@@ -417,12 +419,15 @@ def main_single_noRAG(question="What does malignant mean?"):
 if __name__ == '__main__':
     question = 'I see a lesion in an MRI of the liver that is slightly hyperintense on T2 and hypointense on T1 relative to the surrounding liver parenchyma. The lesion shows heterogenous arterial enhancement and a washout in the venous phase. The lesion shows a central scar on T2w imaging. What is the most likely diagnosis?'
 
-    # llm_name="mistral-7b"
-    llm_name="mixtral-8x7b"
+    llm_name="mistral-7b"
+    # llm_name="mixtral-8x7b"
 
-    # csv_path = 'results_radrag.csv'
+    # csv_path = 'RadioQA.csv'
     csv_path = 'RSNA-CCA-QA.csv'
     # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1)
     main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, max_length=512, top_p=1)
 
     # main_single_noRAG(question=question)
+    llm_name="mixtral-8x7b"
+    # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1)
+    main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, max_length=512, top_p=1)

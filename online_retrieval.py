@@ -193,7 +193,8 @@ def keyword_extractor(query):
     ]
 
     response = openai_client.chat.completions.create(
-        model="gpt-3.5-turbo",
+        model="gpt-4",
+        # model="gpt-3.5-turbo",
         messages=messages,
         temperature=0
     )
@@ -255,9 +256,6 @@ def vectorstore_adder(url):
 
 def main_rag_single(question="What does malignant mean?", llm_name="gpt-3.5-turbo", llm_temperature=0,
                embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200):
-
-    # summarized_question = question_summarizer(question)
-    # print('SUMMARIZED QUESTION:', summarized_question)
 
     keywords = keyword_extractor(query=question)
     # keywords = ['hyperintense T2', ' hypointense T1', ' arterial enhancement', ' venous washout', ' central scar']
@@ -331,127 +329,33 @@ def main_rag_single(question="What does malignant mean?", llm_name="gpt-3.5-turb
     print(f"sources: {sources}")
 
 
-def main_rag_single_fusion(question="What does malignant mean?", llm_name="gpt-3.5-turbo", llm_temperature=0,
-               embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200):
-
-    # keywords = keyword_extractor(query=question)
-    keywords = ['{contrast agent', ' percutaneous transhepatic biliary drainage', ' portal vein branches', ' contrast enhancement', ' biliary entry}']
-    print('keywords:', keywords)
-
-    keywords = keywords[:5]
-    urls = radiopaedia_url_finder(keywords=keywords)
-
-    # urls = ['https://radiopaedia.org/articles/rugger-jersey-spine-hyperparathyroidism-1', 'https://radiopaedia.org/articles/reverse-rugger-jersey-spine']
-    print('URLs:', urls)
-
-    print("Creating the vectorstore...")
-    full_docs = []
-    for url in tqdm(urls):
-        new_doc = vectorstore_adder(url)
-        full_docs.append(new_doc)
-
-    # Split
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
-    splits = text_splitter.split_documents(full_docs)
-
-    # Embed
-    vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
-    # vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
-    print("The vectorstore created!")
-
-
-    # retriever = vectorstore.as_retriever(search_kwargs={"k": 20})
-    # retrieved_docs = retriever.get_relevant_documents(question)
-    # pdb.set_trace()
-
-    retriever = vectorstore.as_retriever(search_kwargs={"k": 20})
-
-    # RAG-Fusion
-    template = """You are an AI language model assistant. Your task is to generate five
-    different versions of the given user question to retrieve relevant documents from a vector
-    database. By generating multiple perspectives on the user question, your goal is to help
-    the user overcome some of the limitations of the distance-based similarity search.
-    Provide these alternative questions separated by newlines. Original question: {question}"""
-    prompt_rag_fusion = ChatPromptTemplate.from_template(template)
-
-    generate_queries = (
-            prompt_rag_fusion
-            | ChatOpenAI(model_name=llm_name, temperature=llm_temperature)
-            | StrOutputParser()
-            | (lambda x: x.split("\n"))
-    )
-
-    retrieval_chain_rag_fusion = generate_queries | retriever.map() | reciprocal_rank_fusion
-    retrieved_docs = retrieval_chain_rag_fusion.invoke({"question": question})
-
-
-    sources = []
-    for retrieved_doc in retrieved_docs:
-        # sources.append(retrieved_doc.metadata['source'])
-        sources.append(retrieved_doc[0].metadata['source'])
-    sources = list(set(sources))
-
-    #### RETRIEVAL and GENERATION ####
-
-    # Prompt
-    # prompt = hub.pull("rlm/rag-prompt")
-
-    # Prompt
-    template = """You are a helpful expert medical research assistant.
-    Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know. 
-    Use one sentence only and keep the answer concise.:
-    
-    Context: {context}
-
-    Question: {question}
-    """
-    prompt = ChatPromptTemplate.from_template(template)
-
-    # LLM
-    llm = ChatOpenAI(model_name=llm_name, temperature=llm_temperature)
-
-    # Post-processing
-    def format_docs(docs):
-        return "\n\n".join(doc.page_content for doc in docs)
-
-    # # Chain
-    # rag_chain = (
-    #         {"context": retriever | format_docs, "question": RunnablePassthrough()}
-    #         | prompt
-    #         | llm
-    #         | StrOutputParser()
-    # )
-
-    # Question
-    # completion = rag_chain.invoke(question)
-
-    # Fusion
-    rag_chain = (
-            {"context": retrieval_chain_rag_fusion, "question": itemgetter("question")}
-            | prompt
-            | llm
-            | StrOutputParser()
-    )
-
-    # Question
-    completion = rag_chain.invoke({"question":question})
-    print("\nAnswer:", completion)
-    print(f"sources: {sources}")
-
-
-
 
 def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
                embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200):
 
     df = pd.read_csv(csv_path)
-    updated_file_path = 'output_results_radrag.csv'
+    # updated_file_path = 'output_' + csv_path
+    updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
 
     for idx, question in enumerate(tqdm(questions)):
+
+        # working_df = df[df['Q-Num'] == q_nums[idx]]
+        # keywords_str = working_df['Keywords_GPT4'].values[0]
+        # keywords = eval(keywords_str)
+
         keywords = keyword_extractor(query=question)
-        keywords = keywords[:5]
+
+        # if llm_name == 'gpt-3.5-turbo':
+        #     keywords = keyword_extractor(query=question)
+        # else:
+        #     working_df = df[df['Q-Num'] == q_nums[idx]]
+        #     keywords_str = working_df['Keywords_GPT4'].values[0]
+        #     keywords = eval(keywords_str)
+
+        if len(keywords) > 5:
+            keywords = keywords[:5]
         print(keywords)
         urls = radiopaedia_url_finder(keywords=keywords)
         urls = list(set(urls))
@@ -512,16 +416,128 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
 
         # Question
         completion = rag_chain.invoke(question)
-        # print("\nAnswer:", completion)
+        print("\nAnswer:", completion)
         # print(f"sources: {sources}")
 
         row_to_update = df[df['Q-Num'] == q_nums[idx]].index
-        df.loc[row_to_update, 'RAG answer'] = completion
-        df.loc[row_to_update, 'Keywords'] = str(keywords)
-        df.loc[row_to_update, 'Sources for RAG'] = ', '.join(sources)
+        if llm_name == 'gpt-3.5-turbo':
+            df.loc[row_to_update, 'RAG GPT3.5turbo'] = completion
+            df.loc[row_to_update, 'Sources RAG_GPT3.5'] = ', '.join(sources)
+
+        if llm_name == 'gpt-4':
+            df.loc[row_to_update, 'RAG GPT4'] = completion
+            df.loc[row_to_update, 'Sources RAG_GPT4'] = ', '.join(sources)
+
+        # df.loc[row_to_update, 'Keywords_GPT3.5'] = str(keywords)
         df.to_csv(updated_file_path, index=False)
 
     df.to_csv(updated_file_path, index=False)
+
+
+def main_rag_single_fusion(question="What does malignant mean?", llm_name="gpt-3.5-turbo", llm_temperature=0,
+                           embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200):
+    # keywords = keyword_extractor(query=question)
+    keywords = ['{contrast agent', ' percutaneous transhepatic biliary drainage', ' portal vein branches',
+                ' contrast enhancement', ' biliary entry}']
+    print('keywords:', keywords)
+
+    keywords = keywords[:5]
+    urls = radiopaedia_url_finder(keywords=keywords)
+
+    # urls = ['https://radiopaedia.org/articles/rugger-jersey-spine-hyperparathyroidism-1', 'https://radiopaedia.org/articles/reverse-rugger-jersey-spine']
+    print('URLs:', urls)
+
+    print("Creating the vectorstore...")
+    full_docs = []
+    for url in tqdm(urls):
+        new_doc = vectorstore_adder(url)
+        full_docs.append(new_doc)
+
+    # Split
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+    splits = text_splitter.split_documents(full_docs)
+
+    # Embed
+    vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
+    # vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
+    print("The vectorstore created!")
+
+    # retriever = vectorstore.as_retriever(search_kwargs={"k": 20})
+    # retrieved_docs = retriever.get_relevant_documents(question)
+    # pdb.set_trace()
+
+    retriever = vectorstore.as_retriever(search_kwargs={"k": 20})
+
+    # RAG-Fusion
+    template = """You are an AI language model assistant. Your task is to generate five
+    different versions of the given user question to retrieve relevant documents from a vector
+    database. By generating multiple perspectives on the user question, your goal is to help
+    the user overcome some of the limitations of the distance-based similarity search.
+    Provide these alternative questions separated by newlines. Original question: {question}"""
+    prompt_rag_fusion = ChatPromptTemplate.from_template(template)
+
+    generate_queries = (
+            prompt_rag_fusion
+            | ChatOpenAI(model_name=llm_name, temperature=llm_temperature)
+            | StrOutputParser()
+            | (lambda x: x.split("\n"))
+    )
+
+    retrieval_chain_rag_fusion = generate_queries | retriever.map() | reciprocal_rank_fusion
+    retrieved_docs = retrieval_chain_rag_fusion.invoke({"question": question})
+
+    sources = []
+    for retrieved_doc in retrieved_docs:
+        # sources.append(retrieved_doc.metadata['source'])
+        sources.append(retrieved_doc[0].metadata['source'])
+    sources = list(set(sources))
+
+    #### RETRIEVAL and GENERATION ####
+
+    # Prompt
+    # prompt = hub.pull("rlm/rag-prompt")
+
+    # Prompt
+    template = """You are a helpful expert medical research assistant.
+    Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know. 
+    Use one sentence only and keep the answer concise.:
+
+    Context: {context}
+
+    Question: {question}
+    """
+    prompt = ChatPromptTemplate.from_template(template)
+
+    # LLM
+    llm = ChatOpenAI(model_name=llm_name, temperature=llm_temperature)
+
+    # Post-processing
+    def format_docs(docs):
+        return "\n\n".join(doc.page_content for doc in docs)
+
+    # # Chain
+    # rag_chain = (
+    #         {"context": retriever | format_docs, "question": RunnablePassthrough()}
+    #         | prompt
+    #         | llm
+    #         | StrOutputParser()
+    # )
+
+    # Question
+    # completion = rag_chain.invoke(question)
+
+    # Fusion
+    rag_chain = (
+            {"context": retrieval_chain_rag_fusion, "question": itemgetter("question")}
+            | prompt
+            | llm
+            | StrOutputParser()
+    )
+
+    # Question
+    completion = rag_chain.invoke({"question": question})
+    print("\nAnswer:", completion)
+    print(f"sources: {sources}")
 
 
 def reciprocal_rank_fusion(results: list[list], k=60):
@@ -558,32 +574,90 @@ def reciprocal_rank_fusion(results: list[list], k=60):
 
 def evaluation():
 
-    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/Almanac radiology/output_results_radrag.csv'
+    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/Almanac radiology/results_radrag.csv'
     data = pd.read_csv(file_path)
 
-    rag = data['Eval_RAG'].tolist()
+    rag_gpt3 = data['Eval_RAG_GPT3.5-turbo'].tolist()
+    rag_mixtral_8x7b = data['Eval_RAG_Mixtral8x7b'].tolist()
+    rag_gpt4 = data['Eval_RAG_GPT4'].tolist()
+
     gpt3 = data['Eval_GPT-3.5'].tolist()
     gpt4 = data['Eval_GPT-4'].tolist()
+    llama2_7b = data['Eval_llama2-7b'].tolist()
+    llama2_70b = data['Eval_llama2-70b'].tolist()
+    mixtral_8x7b = data['Eval_mixtral-8x7b'].tolist()
 
     # Perform bootstrapping on both datasets to get accuracy distributions
-    accuracy_rag = bootstrap_accuracy(np.array(rag))
+    accuracy_rag_gpt3 = bootstrap_accuracy(np.array(rag_gpt3))
+    accuracy_rag_mixtral_8x7b = bootstrap_accuracy(np.array(rag_mixtral_8x7b))
+    accuracy_rag_gpt4 = bootstrap_accuracy(np.array(rag_gpt4))
+
     accuracy_gpt3 = bootstrap_accuracy(np.array(gpt3))
     accuracy_gpt4 = bootstrap_accuracy(np.array(gpt4))
+    accuracy_llama2_7b = bootstrap_accuracy(np.array(llama2_7b))
+    accuracy_llama2_70b = bootstrap_accuracy(np.array(llama2_70b))
+    accuracy_mixtral_8x7b = bootstrap_accuracy(np.array(mixtral_8x7b))
 
     # mean_accuracy_system1, std_accuracy_system1 = rag.mean(), rag.std()
     # mean_accuracy_system2, std_accuracy_system2 = gpt3.mean(), gpt3.std()
 
-    # Use a t-test to compare the two systems' accuracies
-    t_stat_gpt3, p_value_gpt3 = ttest_ind(accuracy_rag, accuracy_gpt3)
-    t_stat_gpt4, p_value_gpt4 = ttest_ind(accuracy_rag, accuracy_gpt4)
-
     # Output the results
-    print(f"Results from 1000 iterations of bootstrapping (p-values using two-tailed unpaired t-test) for {len(rag)} questions:\n")
-    print(f"RAG (using GPT-3.5-turbo) Accuracy: {accuracy_rag.mean():.3f} ± {accuracy_rag.std():.3f}")
-    print(f"GPT-3.5-turbo Accuracy: {accuracy_gpt3.mean():.3f} ± {accuracy_gpt3.std():.3f}")
-    print(f"GPT-4 Accuracy: {accuracy_gpt4.mean():.3f} ± {accuracy_gpt4.std():.3f}")
-    print(f"P-value (RAG vs. GPT-3.5-turbo): {p_value_gpt3:.3f}")
-    print(f"P-value (RAG vs. GPT-4): {p_value_gpt4:.3f}")
+    print(f"Results from 1000 iterations of bootstrapping (p-values using two-tailed unpaired t-test) for {len(rag_gpt3)} questions:\n")
+    print('Accuracy values:')
+    print(f"RAG (using GPT-3.5-turbo): {accuracy_rag_gpt3.mean():.3f} ± {accuracy_rag_gpt3.std():.3f}")
+    print(f"RAG (using Mixtral_8x7B-instruct-v0.1): {accuracy_rag_mixtral_8x7b.mean():.3f} ± {accuracy_rag_mixtral_8x7b.std():.3f}")
+    print(f"RAG (using GPT-4): {accuracy_rag_gpt4.mean():.3f} ± {accuracy_rag_gpt4.std():.3f}")
+
+    print(f"\nNO-RAG: GPT-3.5-turbo: {accuracy_gpt3.mean():.3f} ± {accuracy_gpt3.std():.3f}")
+    print(f"NO-RAG: GPT-4: {accuracy_gpt4.mean():.3f} ± {accuracy_gpt4.std():.3f}")
+    print(f"NO-RAG: Llama2-7B: {accuracy_llama2_7b.mean():.3f} ± {accuracy_llama2_7b.std():.3f}")
+    print(f"NO-RAG: Llama2-70B: {accuracy_llama2_70b.mean():.3f} ± {accuracy_llama2_70b.std():.3f}")
+    print(f"NO-RAG: Mixtral_8x7B-instruct-v0.1: {accuracy_mixtral_8x7b.mean():.3f} ± {accuracy_mixtral_8x7b.std():.3f}")
+
+
+    # Use a t-test to compare the two systems' accuracies
+    t_stat_gpt3, p_value_gpt3 = ttest_ind(accuracy_rag_gpt3, accuracy_gpt3)
+    t_stat_gpt4, p_value_gpt4 = ttest_ind(accuracy_rag_gpt3, accuracy_gpt4)
+    t_stat_llama2_7b, p_value_llama2_7b = ttest_ind(accuracy_rag_gpt3, accuracy_llama2_7b)
+    t_stat_llama2_70b, p_value_llama2_70b = ttest_ind(accuracy_rag_gpt3, accuracy_llama2_70b)
+    t_stat_mixtral_8x7b, p_value_mixtral_8x7b = ttest_ind(accuracy_rag_gpt3, accuracy_mixtral_8x7b)
+
+    print('\nP-values for accuracy [RAG using GPT-3.5-turbo]:')
+    print(f"RAG (using GPT-3.5-turbo) vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
+    print(f"RAG (using GPT-3.5-turbo) vs. GPT-4: {p_value_gpt4:.3f}")
+    print(f"RAG (using GPT-3.5-turbo) vs. Llama2-7B: {p_value_llama2_7b:.3f}")
+    print(f"RAG (using GPT-3.5-turbo) vs. Llama2-70B: {p_value_llama2_70b:.3f}")
+    print(f"RAG (using GPT-3.5-turbo) vs. Mixtral_8x7B-instruct-v0.1: {p_value_mixtral_8x7b:.3f}")
+
+
+    # Use a t-test to compare the two systems' accuracies
+    t_stat_gpt3, p_value_gpt3 = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_gpt3)
+    t_stat_gpt4, p_value_gpt4 = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_gpt4)
+    t_stat_llama2_7b, p_value_llama2_7b = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_llama2_7b)
+    t_stat_llama2_70b, p_value_llama2_70b = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_llama2_70b)
+    t_stat_mixtral_8x7b, p_value_mixtral_8x7b = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_mixtral_8x7b)
+
+    print('\nP-values for accuracy [RAG using Mixtral_8x7B-instruct-v0.1]:')
+    print(f"RAG (using Mixtral_8x7B-instruct-v0.1) vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
+    print(f"RAG (using Mixtral_8x7B-instruct-v0.1) vs. GPT-4: {p_value_gpt4:.3f}")
+    print(f"RAG (using Mixtral_8x7B-instruct-v0.1) vs. Llama2-7B: {p_value_llama2_7b:.3f}")
+    print(f"RAG (using Mixtral_8x7B-instruct-v0.1) vs. Llama2-70B: {p_value_llama2_70b:.3f}")
+    print(f"RAG (using Mixtral_8x7B-instruct-v0.1) vs. Mixtral_8x7B-instruct-v0.1: {p_value_mixtral_8x7b:.3f}")
+
+
+    # Use a t-test to compare the two systems' accuracies
+    t_stat_gpt3, p_value_gpt3 = ttest_ind(accuracy_rag_gpt4, accuracy_gpt3)
+    t_stat_gpt4, p_value_gpt4 = ttest_ind(accuracy_rag_gpt4, accuracy_gpt4)
+    t_stat_llama2_7b, p_value_llama2_7b = ttest_ind(accuracy_rag_gpt4, accuracy_llama2_7b)
+    t_stat_llama2_70b, p_value_llama2_70b = ttest_ind(accuracy_rag_gpt4, accuracy_llama2_70b)
+    t_stat_mixtral_8x7b, p_value_mixtral_8x7b = ttest_ind(accuracy_rag_gpt4, accuracy_mixtral_8x7b)
+
+    print('\nP-values for accuracy [RAG using GPT-4]:')
+    print(f"RAG (using GPT-4) vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
+    print(f"RAG (using GPT-4) vs. GPT-4: {p_value_gpt4:.3f}")
+    print(f"RAG (using GPT-4) vs. Llama2-7B: {p_value_llama2_7b:.3f}")
+    print(f"RAG (using GPT-4) vs. Llama2-70B: {p_value_llama2_70b:.3f}")
+    print(f"RAG (using GPT-4) vs. Mixtral_8x7B-instruct-v0.1: {p_value_mixtral_8x7b:.3f}")
 
 
 # Function to bootstrap accuracy and calculate its distribution
@@ -603,18 +677,21 @@ def bootstrap_accuracy(data, n_iterations=1000):
 
 
 
-
-
-
-
-
 if __name__ == '__main__':
     # question = 'I see a lesion in an MRI of the liver that is slightly hyperintense on T2 and hypointense on T1 relative to the surrounding liver parenchyma. The lesion shows heterogenous arterial enhancement and a washout in the venous phase. The lesion shows a central scar on T2w imaging. What is the most likely diagnosis?'
     # question = 'I see prominent endplate densities at multiple contiguous vertebral levels on a sagittal X-ray of the spine and a well-defined lesion of the sixth rib on a chest X-ray. What is the most likely underlying condition?'
     # question = 'After application of contrast agent into a percutaneous transhepatic biliary drainage, portal vein branches distal to the biliary entry of the drainage show contrast enhancement. What is the most likely diagnosis?'
     # question = 'I see densily sclerotic endplates in a sagittal X-ray of the spine of a 14 year old patient. What is the most likely diagnosis?'
-    question = 'I see mixed opacified and unopacified blood in the IVC at and cranial of the renal veins after on a abdominal CT scan at an early contrast phase after i.v. contrast application. The infrarenal vena cava appears mostly unopacified. What is the most likely diagnosis?'
+    # question = 'I see mixed opacified and unopacified blood in the IVC at and cranial of the renal veins after on a abdominal CT scan at an early contrast phase after i.v. contrast application. The infrarenal vena cava appears mostly unopacified. What is the most likely diagnosis?'
     # question = 'I see a synovial mass on a knee MRI. The mass is T1 and T2 hyperintense. There is a concomitant joint effusion. What is the most likely diagnosis?'
+
+
+
+    # question = "I see an Axial CT with IV contrast of the bilateral lower extremity's showing slippage of the right medial head gastrocnemius leading to arterial compression. Note comparison to a normal axial cross section of the left lower extremity displaying normal positioning and anatomy of the left medial head gastrocnemius without arterial compression as we can visibly see contrast in the popliteal artery. What is the most likely diagnosis?"
+    # question = "64-year-old male presents with a right breast palpable abnormality that was first noticed around 2 years ago. Patient denies any significant size change since then. Patient denies history of cancer, trauma, or family history of breast cancer. CC and MLO views of the right breast diagnostic mammogram show two adjacent focal asymmetries, corresponding to the area of palpable abnormality in the upper outer quadrant at anterior depth, denoted by a skin BB marker. A second BB marker was placed inferiorly to mark the nipple. Also seen are skin mole markers on CC and MLO views. Ultrasound guided core needle biopsy yielded five pale, pink-tan cylindrical tissues, measuring 0.3 x 0.1 cm to 1.8 x 0.2 cm. The morphologic features of the tissue samples were overall bland with no evidence of atypia or higher grade features. Immunohistochemical studies were positive for CD34 and Ki-67 of 2%-3%. What is the most likely diagnosis?"
+    # question = "34-year old female at high lifetime risk of developing breast malignancy secondary to BRIP1 genetic mutation and prior mantle radiation at age 14 for Hodgkin's lymphoma, presented for high risk screening breast MRI. She reported no prior history of breast surgery or breast and chest wall trauma. Axial T1-weighted, fat-saturated, and post-contrast image demonstrates a 0.7 cm irregular enhancing mass in the upper inner left breast. This lesion is new compared with prior screening breast MRI. H&E stain shows long sweeping fascicles of uniform spindle cells with elongated nuclei, eosinophilic cytoplasm and indistinct cell borders infiltrating the breast stroma and adipose tissue. IHC stain for Beta catenin shows nuclear staining of the tumor cellsWhat is the most likely diagnosis?"
+    question = "49-year-old woman with a history of stage IV chronic kidney disease presented for a routine pre-renal transplant CT chest, abdomen, and pelvis to evaluate for arterial calcifications. Additional history includes multiple seizures (now on Keppra), renal cysts, angiomyolipomas of the liver,  and renal cell carcinoma status post partial right nephrectomy. History prompted consultation with the referring clinician for presence of a syndromic condition. Referring physician and documentation associated with prior imaging confirmed diagnosis of Tuberous Sclerosis Complex (TSC). Axial non-contrast CT image through the chest (lung window) demonstrates sub-centimeter ground-glass nodules in the right upper lobe. What is the most likely diagnosis?"
+
     # simplified_online_rag(question="What does malignant mean?")
     # radiopaedia_url_finder(keywords=['biconvex structure', ' left frontotemporal region', ' non-contrast CT', ' trauma'])
 
@@ -623,12 +700,19 @@ if __name__ == '__main__':
     # print(keywords)
     # main_rag_single(question=question, llm_name="gpt-3.5-turbo", llm_temperature=0,
     #                 embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200)
-                    # embedding_func=HuggingFaceEmbeddings(), chunk_size=512, chunk_overlap=100)
 
     # main_rag_single_fusion(question=question, llm_name="gpt-3.5-turbo", llm_temperature=0,
     #                 embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200)
 
-    # main_rag(csv_path='results_radrag.csv', llm_name="gpt-3.5-turbo", llm_temperature=0,
-    #          embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=250)
 
-    evaluation()
+
+    llm_name="gpt-3.5-turbo"
+    # llm_name="gpt-4"
+
+    # csv_path = 'results_radrag.csv'
+    csv_path = 'RSNA-CCA-QA.csv'
+
+    main_rag_single(question=question, llm_name=llm_name, llm_temperature=0, chunk_size=1000, chunk_overlap=200)
+    # main_rag(csv_path='RSNA-CCA-QA.csv', llm_name=llm_name, llm_temperature=0, chunk_size=1000, chunk_overlap=250)
+
+    # evaluation()

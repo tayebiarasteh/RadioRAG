@@ -650,7 +650,7 @@ def evaluation_boxpltos():
                         meanprops={"marker": "x", "markerfacecolor": "black", "markeredgecolor": "black",
                                    "markersize": 10})
 
-        colors = ['blue'] * 4 + ['orange'] * 4
+        colors = ['blue'] * 6 + ['orange'] * 6
         for patch, color in zip(bp['boxes'], colors):
             patch.set_facecolor(color)
 
@@ -664,20 +664,20 @@ def evaluation_boxpltos():
         for flier in bp['fliers']:
             flier.set(marker='.', color='black', alpha=0.5)
 
-        ax.set_xlabel('Model', fontsize=18)
-        ax.set_ylabel('Accuracy', fontsize=18)
+        ax.set_xlabel('Model', fontsize=16)
+        ax.set_ylabel('Accuracy', fontsize=16)
         ax.set_title(title, fontsize=18, loc='left')
 
         # xticklabels = ['RadioRAG+\nGPT-3.5-turbo', 'RadioRAG+\nGPT-4', 'RadioRAG+\nMistral-7B',
         #                'RadioRAG+\nMixtral-8x7B', 'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B']
         # ax.set_xticklabels(xticklabels, fontsize=14, rotation=30, ha='right')
-        ax.set_xticklabels(['RadioRAG+\nGPT-3.5-turbo', 'RadioRAG+\nGPT-4', 'RadioRAG+\nMistral-7B',
-                            'RadioRAG+\nMixtral-8x7B', 'RadioRAG+\nLlama3-8B', 'RadioRAG+\nLlama3-70B',
+        ax.set_xticklabels(['RRG+\nGPT-3.5-turbo', 'RRG+\nGPT-4', 'RRG+\nMistral-7B',
+                            'RRG+\nMixtral-8x7B', 'RRG+\nLlama3-8B', 'RRG+\nLlama3-70B',
                             'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B', 'Llama3-8B', 'Llama3-70B'],
-                           fontsize=14)  # Adjusted for 8 models
+                           fontsize=12)  # Adjusted for 8 models
 
         ax.set_yticklabels(np.around(np.linspace(ax.get_yticks()[0], ax.get_yticks()[-1], len(ax.get_yticks())), 2),
-                           fontsize=16)  # Increased font size for y-tick labels
+                           fontsize=12)  # Increased font size for y-tick labels
 
         # y_ticks = np.linspace(0, 1.0, 6)
         # ax.set_ylim(0, 1.0)
@@ -689,7 +689,7 @@ def evaluation_boxpltos():
     configure_plot(ax2, 'B RadioQA Benchmark', data_to_plot_RSNA)
 
     # Adjust the space between subplots
-    plt.subplots_adjust(hspace=0.4)  # Increase the vertical space between the plots
+    plt.subplots_adjust(hspace=0.3, top=0.95)
 
     # plt.tight_layout()
     plt.show()
@@ -1094,6 +1094,75 @@ def subspecialty_statistics():
 
 
 
+def factuality_completeness_plots():
+
+    # file_path_RadioQA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
+    file_path_RadioQA = '/home/soroosh/RadioQA_completeness.csv'
+    # file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+    file_path = '/home/soroosh/RSNA-CCA-QA_completeness.csv'
+
+    data_RadioQA = pd.read_csv(file_path_RadioQA)
+    data = pd.read_csv(file_path)
+
+
+    method_means = data.drop(columns=["Q-Num", "Eval_RAG_GPT3.5-turbo", "Eval_RAG_GPT4", "Eval_RAG_mistral-7b", "Eval_RAG_Mixtral8x7b",
+                                      "Eval_RAG_llama3-8b", "Eval_RAG_llama3-70b", "Eval_GPT-3.5", "Eval_GPT-4", "Eval_mistral-7b", "Eval_mixtral-8x7b",
+                                      "Eval_llama3-8b", "Eval_llama3-70b", "Question", "Ground truth answer", "age", "gender", "RAG GPT3.5turbo",
+                                      "Sources RAG_GPT3.5", "Keywords_GPT-3.5-turbo", "RAG GPT4", "Sources RAG_GPT4", "RAG mistral-7b-instruct-v0.2",
+                                      "Sources RAG mistral-7b-instruct-v0.2", "RAG Mixtral-8x7b", "Sources RAG Mixtral-8x7b", "RAG llama3-8b",
+                                      "Sources RAG llama3-8b", "RAG llama3-70b", "Sources RAG llama3-70b", "BASELINE GPT-3.5", "BASELINE GPT-4",
+                                      "BASELINE mistral-7b-instruct-v0.2", "BASELINE mixtral-8x7b", "BASELINE llama3-8b", "BASELINE llama3-70b",
+                                      "Case_DOI", "Subspecialty",'Breast Imaging', 'Cardiac', 'Chest', 'Computed Tomography', 'Emergency Radiology', 'Gastrointestinal',
+                                       'Genitourinary', 'Head and Neck', 'MRI', 'Molecular Imaging', "Interventional Radiology", "General/Other",
+                                       'Musculoskeletal', 'Neuroradiology', 'Nuclear Medicine', 'Obstetrics/Gynecology', 'Oncologic Imaging',
+                                       'Pediatric', 'Radiation Oncology', 'Ultrasound', 'Vascular Imaging']).mean() * 100
+    method_percentages = method_means.round(0).astype(int)
+
+    method_means_RadioQA = data_RadioQA.drop(columns=["Q-Num", "Eval_RAG_GPT3.5-turbo", "Eval_RAG_GPT4", "Eval_RAG_mistral-7b", "Eval_RAG_Mixtral8x7b",
+                                      "Eval_RAG_llama3-8b", "Eval_RAG_llama3-70b", "Eval_GPT-3.5", "Eval_GPT-4", "Eval_mistral-7b", "Eval_mixtral-8x7b",
+                                      "Eval_llama3-8b", "Eval_llama3-70b", "Question", "Ground truth answer", "RAG GPT3.5turbo",
+                                      "Sources RAG_GPT3.5", "Keywords_GPT-3.5-turbo", "RAG GPT4", "Sources RAG_GPT4", "RAG mistral-7b-instruct-v0.2",
+                                      "Sources RAG mistral-7b-instruct-v0.2", "RAG Mixtral-8x7b", "Sources RAG Mixtral-8x7b", "RAG llama3-8b",
+                                      "Sources RAG llama3-8b", "RAG llama3-70b", "Sources RAG llama3-70b", "BASELINE GPT-3.5", "BASELINE GPT-4",
+                                      "BASELINE mistral-7b-instruct-v0.2", "BASELINE mixtral-8x7b", "BASELINE llama3-8b", "BASELINE llama3-70b"]).mean() * 100
+    method_percentages_RadioQA = method_means_RadioQA.round(0).astype(int)
+
+    # Set up the figure and subplots
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(16, 16))
+
+    # Define colors for the bars and titles
+    colors = ['blue'] * 6 + ['orange'] * 6
+    titles = ['A RSNA-RadioRAG Benchmark', 'B RadioQA Benchmark']
+
+    # Plot data for all methods in both ax1 and ax2 with specified changes
+    for ax, title, method_percentage in zip([ax1, ax2], titles, [method_percentages, method_percentages_RadioQA]):
+        method_percentage.plot(kind='bar', color=colors, ax=ax, width=0.25)
+        ax.set_title(title, fontsize=18, loc='left')
+        ax.set_xlabel('Model', fontsize=16)
+        ax.set_ylabel('Completeness [%]', fontsize=16)
+        ax.set_ylim(0, 100)
+        ax.grid(False)  # Remove grid lines
+        ax.set_xticklabels(['RRG+\nGPT-3.5-turbo', 'RRG+\nGPT-4', 'RRG+\nMistral-7B',
+                            'RRG+\nMixtral-8x7B', 'RRG+\nLlama3-8B', 'RRG+\nLlama3-70B',
+                            'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B', 'Llama3-8B', 'Llama3-70B'],
+                           fontsize=12, rotation=0, ha="center")
+
+        # Add percentage labels above bars
+        for i in ax.patches:
+            ax.text(i.get_x() + i.get_width() / 2, i.get_height() + 1, f'{i.get_height()}%', ha='center', va='bottom',
+                    fontsize=12)
+
+    # Set the general title for the figure
+    # fig.suptitle('Completeness Results', fontsize=20, va='bottom')
+
+    # Adjust the space between subplots
+    plt.subplots_adjust(hspace=0.3, top=0.95)
+
+    # Show the plot
+    plt.show()
+
+
+
 
 if __name__ == '__main__':
     # question = 'I see a lesion in an MRI of the liver that is slightly hyperintense on T2 and hypointense on T1 relative to the surrounding liver parenchyma. The lesion shows heterogenous arterial enhancement and a washout in the venous phase. The lesion shows a central scar on T2w imaging. What is the most likely diagnosis?'
@@ -1136,4 +1205,5 @@ if __name__ == '__main__':
     # evaluation_pvalues('RSNA')
     # per_subspecialty_evaluation('RSNA')
     # subspecialty_statistics()
-    evaluation_boxpltos()
+    # evaluation_boxpltos()
+    factuality_completeness_plots()

@@ -331,31 +331,6 @@ def main_rag_bothllms(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_over
             return "\n\n".join(doc.page_content for doc in docs)
         row_to_update = df[df['Q-Num'] == q_nums[idx]].index
 
-        # # Prompt
-        # template = """You are a helpful expert medical research assistant.
-        # Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know.
-        # Use one sentence only and keep the answer concise.:
-        #
-        # Context: {context}
-        #
-        # Question: {question}
-        # """
-        # prompt = ChatPromptTemplate.from_template(template)
-        #
-        # llm = Ollama(model="llama3:8b", temperature=llm_temperature, stop=['<|eot_id|>'], top_p=top_p)
-        # rag_chain = (
-        #         {"context": retriever | format_docs, "question": RunnablePassthrough()}
-        #         | prompt
-        #         | llm
-        #         | StrOutputParser()
-        # )
-        #
-        #
-        # completion = rag_chain.invoke(question)
-        # df.loc[row_to_update, 'RAG llama3-8b'] = completion
-        # df.loc[row_to_update, 'Sources RAG llama3-8b'] = ', '.join(sources)
-
-
         # Prompt
         template = """You are a helpful expert medical research assistant.
         Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know.
@@ -367,16 +342,41 @@ def main_rag_bothllms(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_over
         """
         prompt = ChatPromptTemplate.from_template(template)
 
-        llm = Ollama(model="llama3:70b-instruct", temperature=llm_temperature, stop=['<|eot_id|>'], top_p=top_p)
+        llm = Ollama(model="llama3:8b", temperature=llm_temperature, stop=['<|eot_id|>'], top_p=top_p)
         rag_chain = (
                 {"context": retriever | format_docs, "question": RunnablePassthrough()}
                 | prompt
                 | llm
                 | StrOutputParser()
         )
+
+
         completion = rag_chain.invoke(question)
-        df.loc[row_to_update, 'RAG llama3-70b'] = completion
-        df.loc[row_to_update, 'Sources RAG llama3-70b'] = ', '.join(sources)
+        df.loc[row_to_update, 'RAG llama3-8b'] = completion
+        df.loc[row_to_update, 'Sources RAG llama3-8b'] = ', '.join(sources)
+
+
+        # # Prompt
+        # template = """You are a helpful expert medical research assistant.
+        # Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know.
+        # Use one sentence only and keep the answer concise.:
+        #
+        # Context: {context}
+        #
+        # Question: {question}
+        # """
+        # prompt = ChatPromptTemplate.from_template(template)
+        #
+        # llm = Ollama(model="llama3:70b-instruct", temperature=llm_temperature, stop=['<|eot_id|>'], top_p=top_p)
+        # rag_chain = (
+        #         {"context": retriever | format_docs, "question": RunnablePassthrough()}
+        #         | prompt
+        #         | llm
+        #         | StrOutputParser()
+        # )
+        # completion = rag_chain.invoke(question)
+        # df.loc[row_to_update, 'RAG llama3-70b'] = completion
+        # df.loc[row_to_update, 'Sources RAG llama3-70b'] = ', '.join(sources)
 
 
         df.to_csv(updated_file_path, index=False)
@@ -400,6 +400,6 @@ if __name__ == '__main__':
 
     # llm_name="llama3-8b"
     # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, top_p=1)
-    # llm_name="llama3-70b"
-    # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, top_p=1)
-    main_rag_bothllms(csv_path=csv_path, llm_temperature=0.0, top_p=1)
+    llm_name="llama3-70b"
+    main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, top_p=1)
+    # main_rag_bothllms(csv_path=csv_path, llm_temperature=0.0, top_p=1)

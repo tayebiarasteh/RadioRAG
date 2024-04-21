@@ -549,7 +549,7 @@ def main_single_noRAG(question="What does malignant mean?"):
 if __name__ == '__main__':
     question = 'I see a lesion in an MRI of the liver that is slightly hyperintense on T2 and hypointense on T1 relative to the surrounding liver parenchyma. The lesion shows heterogenous arterial enhancement and a washout in the venous phase. The lesion shows a central scar on T2w imaging. What is the most likely diagnosis?'
 
-    llm_name="mistral-7b"
+    # llm_name="mistral-7b"
     # llm_name="mixtral-8x7b"
 
     # csv_path = 'RadioQA.csv'

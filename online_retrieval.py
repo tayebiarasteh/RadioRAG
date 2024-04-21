@@ -576,57 +576,70 @@ def evaluation_boxpltos():
 
     file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
     file_path_RSNA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
-    data = pd.read_csv(file_path)
-    data_RSNA = pd.read_csv(file_path_RSNA)
+    data_RSNA = pd.read_csv(file_path)
+    data = pd.read_csv(file_path_RSNA)
 
     rag_gpt3 = data['Eval_RAG_GPT3.5-turbo'].tolist()
     rag_gpt4 = data['Eval_RAG_GPT4'].tolist()
     rag_mistral_7b = data['Eval_RAG_mistral-7b'].tolist()
     rag_mixtral_8x7b = data['Eval_RAG_Mixtral8x7b'].tolist()
-
+    rag_llama3_8b = data['Eval_RAG_llama3-8b'].tolist()
+    rag_llama3_70b = data['Eval_RAG_llama3-70b'].tolist()
     gpt3 = data['Eval_GPT-3.5'].tolist()
     gpt4 = data['Eval_GPT-4'].tolist()
     mistral_7b = data['Eval_mistral-7b'].tolist()
     mixtral_8x7b = data['Eval_mixtral-8x7b'].tolist()
+    llama3_8b = data['Eval_llama3-8b'].tolist()
+    llama3_70b = data['Eval_llama3-70b'].tolist()
 
     # Perform bootstrapping on both datasets to get accuracy distributions
     accuracy_rag_gpt3 = bootstrap_accuracy(np.array(rag_gpt3))
     accuracy_rag_gpt4 = bootstrap_accuracy(np.array(rag_gpt4))
     accuracy_rag_mistral_7b = bootstrap_accuracy(np.array(rag_mistral_7b))
     accuracy_rag_mixtral_8x7b = bootstrap_accuracy(np.array(rag_mixtral_8x7b))
-
+    accuracy_rag_llama3_8b = bootstrap_accuracy(np.array(rag_llama3_8b))
+    accuracy_rag_llama3_70b = bootstrap_accuracy(np.array(rag_llama3_70b))
     accuracy_gpt3 = bootstrap_accuracy(np.array(gpt3))
     accuracy_gpt4 = bootstrap_accuracy(np.array(gpt4))
     accuracy_mistral_7b = bootstrap_accuracy(np.array(mistral_7b))
     accuracy_mixtral_8x7b = bootstrap_accuracy(np.array(mixtral_8x7b))
+    accuracy_llama3_8b = bootstrap_accuracy(np.array(llama3_8b))
+    accuracy_llama3_70b = bootstrap_accuracy(np.array(llama3_70b))
 
     rag_gpt3_RSNA = data_RSNA['Eval_RAG_GPT3.5-turbo'].tolist()
     rag_gpt4_RSNA = data_RSNA['Eval_RAG_GPT4'].tolist()
     rag_mistral_7b_RSNA = data_RSNA['Eval_RAG_mistral-7b'].tolist()
     rag_mixtral_8x7b_RSNA = data_RSNA['Eval_RAG_Mixtral8x7b'].tolist()
+    rag_llama3_8b_RSNA = data_RSNA['Eval_RAG_llama3-8b'].tolist()
+    rag_llama3_70b_RSNA = data_RSNA['Eval_RAG_llama3-70b'].tolist()
     gpt3_RSNA = data_RSNA['Eval_GPT-3.5'].tolist()
     gpt4_RSNA = data_RSNA['Eval_GPT-4'].tolist()
     mistral_7b_RSNA = data_RSNA['Eval_mistral-7b'].tolist()
     mixtral_8x7b_RSNA = data_RSNA['Eval_mixtral-8x7b'].tolist()
+    llama3_8b_RSNA = data_RSNA['Eval_llama3-8b'].tolist()
+    llama3_70b_RSNA = data_RSNA['Eval_llama3-70b'].tolist()
 
     accuracy_rag_gpt3_RSNA = bootstrap_accuracy(np.array(rag_gpt3_RSNA))
     accuracy_rag_gpt4_RSNA = bootstrap_accuracy(np.array(rag_gpt4_RSNA))
     accuracy_rag_mistral_7b_RSNA = bootstrap_accuracy(np.array(rag_mistral_7b_RSNA))
     accuracy_rag_mixtral_8x7b_RSNA = bootstrap_accuracy(np.array(rag_mixtral_8x7b_RSNA))
+    accuracy_rag_llama3_8b_RSNA = bootstrap_accuracy(np.array(rag_llama3_8b_RSNA))
+    accuracy_rag_llama3_70b_RSNA = bootstrap_accuracy(np.array(rag_llama3_70b_RSNA))
     accuracy_gpt3_RSNA = bootstrap_accuracy(np.array(gpt3_RSNA))
     accuracy_gpt4_RSNA = bootstrap_accuracy(np.array(gpt4_RSNA))
     accuracy_mistral_7b_RSNA = bootstrap_accuracy(np.array(mistral_7b_RSNA))
     accuracy_mixtral_8x7b_RSNA = bootstrap_accuracy(np.array(mixtral_8x7b_RSNA))
-
+    accuracy_llama3_8b_RSNA = bootstrap_accuracy(np.array(llama3_8b_RSNA))
+    accuracy_llama3_70b_RSNA = bootstrap_accuracy(np.array(llama3_70b_RSNA))
 
 
 
     # Combine all the accuracies into a list of arrays for easier plotting
-    data_to_plot = [accuracy_rag_gpt3, accuracy_rag_gpt4, accuracy_rag_mistral_7b, accuracy_rag_mixtral_8x7b,
-                    accuracy_gpt3, accuracy_gpt4, accuracy_mistral_7b, accuracy_mixtral_8x7b]
+    data_to_plot = [accuracy_rag_gpt3, accuracy_rag_gpt4, accuracy_rag_mistral_7b, accuracy_rag_mixtral_8x7b, accuracy_rag_llama3_8b, accuracy_rag_llama3_70b,
+                    accuracy_gpt3, accuracy_gpt4, accuracy_mistral_7b, accuracy_mixtral_8x7b, accuracy_llama3_8b, accuracy_llama3_70b]
 
-    data_to_plot_RSNA = [accuracy_rag_gpt3_RSNA, accuracy_rag_gpt4_RSNA, accuracy_rag_mistral_7b_RSNA, accuracy_rag_mixtral_8x7b_RSNA,
-                    accuracy_gpt3_RSNA, accuracy_gpt4_RSNA, accuracy_mistral_7b_RSNA, accuracy_mixtral_8x7b_RSNA]
+    data_to_plot_RSNA = [accuracy_rag_gpt3_RSNA, accuracy_rag_gpt4_RSNA, accuracy_rag_mistral_7b_RSNA, accuracy_rag_mixtral_8x7b_RSNA, accuracy_rag_llama3_8b_RSNA, accuracy_rag_llama3_70b_RSNA,
+                    accuracy_gpt3_RSNA, accuracy_gpt4_RSNA, accuracy_mistral_7b_RSNA, accuracy_mixtral_8x7b_RSNA, accuracy_llama3_8b_RSNA, accuracy_llama3_70b_RSNA]
 
     # Create a figure instance
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(16, 16))
@@ -659,7 +672,8 @@ def evaluation_boxpltos():
         #                'RadioRAG+\nMixtral-8x7B', 'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B']
         # ax.set_xticklabels(xticklabels, fontsize=14, rotation=30, ha='right')
         ax.set_xticklabels(['RadioRAG+\nGPT-3.5-turbo', 'RadioRAG+\nGPT-4', 'RadioRAG+\nMistral-7B',
-                            'RadioRAG+\nMixtral-8x7B', 'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B'],
+                            'RadioRAG+\nMixtral-8x7B', 'RadioRAG+\nLlama3-8B', 'RadioRAG+\nLlama3-70B',
+                            'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B', 'Llama3-8B', 'Llama3-70B'],
                            fontsize=14)  # Adjusted for 8 models
 
         ax.set_yticklabels(np.around(np.linspace(ax.get_yticks()[0], ax.get_yticks()[-1], len(ax.get_yticks())), 2),
@@ -671,8 +685,8 @@ def evaluation_boxpltos():
         # ax.set_yticklabels(['{:.1f}'.format(y) for y in y_ticks], fontsize=16)
 
     # Configure both subplots
-    configure_plot(ax1, 'A RadioQA Dataset', data_to_plot)
-    configure_plot(ax2, 'B RSNA-CCA Dataset', data_to_plot_RSNA)
+    configure_plot(ax1, 'A RSNA-RadioRAG Benchmark', data_to_plot)
+    configure_plot(ax2, 'B RadioQA Benchmark', data_to_plot_RSNA)
 
     # Adjust the space between subplots
     plt.subplots_adjust(hspace=0.4)  # Increase the vertical space between the plots
@@ -931,6 +945,154 @@ def evaluation_pvalues(benchmark):
 
 
 
+def per_subspecialty_evaluation_withboostrapping(benchmark):
+
+    if benchmark == 'RadioQA':
+        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
+    elif benchmark == 'RSNA':
+        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+    data_org = pd.read_csv(file_path)
+
+    subspecialties = ['Breast Imaging', 'Cardiac', 'Chest', 'Computed Tomography', 'Emergency Radiology', 'Gastrointestinal',
+                      'Genitourinary', 'Head and Neck', 'MRI', 'Molecular Imaging',
+                      'Musculoskeletal', 'Neuroradiology', 'Nuclear Medicine', 'Obstetrics/Gynecology', 'Oncologic Imaging',
+                      'Pediatric', 'Radiation Oncology', 'Ultrasound', 'Vascular Imaging']
+
+    for subspecialty in subspecialties:
+        data = data_org[data_org[subspecialty] == 1]
+
+        rag_gpt3 = data['Eval_RAG_GPT3.5-turbo'].tolist()
+        rag_gpt4 = data['Eval_RAG_GPT4'].tolist()
+        rag_mistral_7b = data['Eval_RAG_mistral-7b'].tolist()
+        rag_mixtral_8x7b = data['Eval_RAG_Mixtral8x7b'].tolist()
+        rag_llama3_8b = data['Eval_RAG_llama3-8b'].tolist()
+        rag_llama3_70b = data['Eval_RAG_llama3-70b'].tolist()
+
+        gpt3 = data['Eval_GPT-3.5'].tolist()
+        gpt4 = data['Eval_GPT-4'].tolist()
+        mistral_7b = data['Eval_mistral-7b'].tolist()
+        mixtral_8x7b = data['Eval_mixtral-8x7b'].tolist()
+        llama3_8b = data['Eval_llama3-8b'].tolist()
+        llama3_70b = data['Eval_llama3-70b'].tolist()
+
+        # Perform bootstrapping on both datasets to get accuracy distributions
+        accuracy_rag_gpt3 = bootstrap_accuracy(np.array(rag_gpt3))
+        accuracy_rag_gpt4 = bootstrap_accuracy(np.array(rag_gpt4))
+        accuracy_rag_mistral_7b = bootstrap_accuracy(np.array(rag_mistral_7b))
+        accuracy_rag_mixtral_8x7b = bootstrap_accuracy(np.array(rag_mixtral_8x7b))
+        accuracy_rag_llama3_8b = bootstrap_accuracy(np.array(rag_llama3_8b))
+        accuracy_rag_llama3_70b = bootstrap_accuracy(np.array(rag_llama3_70b))
+
+        accuracy_gpt3 = bootstrap_accuracy(np.array(gpt3))
+        accuracy_gpt4 = bootstrap_accuracy(np.array(gpt4))
+        accuracy_mistral_7b = bootstrap_accuracy(np.array(mistral_7b))
+        accuracy_mixtral_8x7b = bootstrap_accuracy(np.array(mixtral_8x7b))
+        accuracy_llama3_8b = bootstrap_accuracy(np.array(llama3_8b))
+        accuracy_llama3_70b = bootstrap_accuracy(np.array(llama3_70b))
+
+        # Output the results
+        print(f"\nSubspecialty: {subspecialty} ({len(rag_gpt3)} questions)")
+        print(f"************** RAG ***************")
+        print(f"GPT-3.5-turbo: {accuracy_rag_gpt3.mean():.2f} ± {accuracy_rag_gpt3.std():.2f} | "
+              f"GPT-4: {accuracy_rag_gpt4.mean():.2f} ± {accuracy_rag_gpt4.std():.2f} | "
+              f"Mistral-7b: {accuracy_rag_mistral_7b.mean():.2f} ± {accuracy_rag_mistral_7b.std():.2f} | "
+              f"Mixtral-8x7B: {accuracy_rag_mixtral_8x7b.mean():.2f} ± {accuracy_rag_mixtral_8x7b.std():.2f} | "
+              f"Llama3-8B: {accuracy_rag_llama3_8b.mean():.2f} ± {accuracy_rag_llama3_8b.std():.2f} | "
+              f"Llama3-70B: {accuracy_rag_llama3_70b.mean():.2f} ± {accuracy_rag_llama3_70b.std():.2f}")
+
+        print(f"************** NO-RAG ***************")
+        print(f"GPT-3.5-turbo: {accuracy_gpt3.mean():.2f} ± {accuracy_gpt3.std():.2f} | "
+              f"GPT-4: {accuracy_gpt4.mean():.2f} ± {accuracy_gpt4.std():.2f} | "
+              f"Mistral-7b: {accuracy_mistral_7b.mean():.2f} ± {accuracy_mistral_7b.std():.2f} | "
+              f"Mixtral-8x7B: {accuracy_mixtral_8x7b.mean():.2f} ± {accuracy_mixtral_8x7b.std():.2f} | "
+              f"Llama3-8B: {accuracy_llama3_8b.mean():.2f} ± {accuracy_llama3_8b.std():.2f} | "
+              f"Llama3-70B-instruct: {accuracy_llama3_70b.mean():.2f} ± {accuracy_llama3_70b.std():.2f}")
+
+
+def per_subspecialty_evaluation(benchmark):
+
+    if benchmark == 'RadioQA':
+        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
+    elif benchmark == 'RSNA':
+        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+    data_org = pd.read_csv(file_path)
+
+    subspecialties = ['Breast Imaging', 'Cardiac', 'Chest', 'Computed Tomography', 'Emergency Radiology', 'Gastrointestinal',
+                      'Genitourinary', 'Head and Neck', 'MRI', 'Molecular Imaging',
+                      'Musculoskeletal', 'Neuroradiology', 'Nuclear Medicine', 'Obstetrics/Gynecology', 'Oncologic Imaging',
+                      'Pediatric', 'Radiation Oncology', 'Ultrasound', 'Vascular Imaging']
+
+    for subspecialty in subspecialties:
+        data = data_org[data_org[subspecialty] == 1]
+
+        rag_gpt3 = data['Eval_RAG_GPT3.5-turbo'].tolist()
+        rag_gpt4 = data['Eval_RAG_GPT4'].tolist()
+        rag_mistral_7b = data['Eval_RAG_mistral-7b'].tolist()
+        rag_mixtral_8x7b = data['Eval_RAG_Mixtral8x7b'].tolist()
+        rag_llama3_8b = data['Eval_RAG_llama3-8b'].tolist()
+        rag_llama3_70b = data['Eval_RAG_llama3-70b'].tolist()
+
+        gpt3 = data['Eval_GPT-3.5'].tolist()
+        gpt4 = data['Eval_GPT-4'].tolist()
+        mistral_7b = data['Eval_mistral-7b'].tolist()
+        mixtral_8x7b = data['Eval_mixtral-8x7b'].tolist()
+        llama3_8b = data['Eval_llama3-8b'].tolist()
+        llama3_70b = data['Eval_llama3-70b'].tolist()
+
+        # Perform bootstrapping on both datasets to get accuracy distributions
+        accuracy_rag_gpt3 = np.array(rag_gpt3).mean()
+        accuracy_rag_gpt4 = np.array(rag_gpt4).mean()
+        accuracy_rag_mistral_7b = np.array(rag_mistral_7b).mean()
+        accuracy_rag_mixtral_8x7b = np.array(rag_mixtral_8x7b).mean()
+        accuracy_rag_llama3_8b = np.array(rag_llama3_8b).mean()
+        accuracy_rag_llama3_70b = np.array(rag_llama3_70b).mean()
+
+        accuracy_gpt3 = np.array(gpt3).mean()
+        accuracy_gpt4 = np.array(gpt4).mean()
+        accuracy_mistral_7b = np.array(mistral_7b).mean()
+        accuracy_mixtral_8x7b = np.array(mixtral_8x7b).mean()
+        accuracy_llama3_8b = np.array(llama3_8b).mean()
+        accuracy_llama3_70b = np.array(llama3_70b).mean()
+
+        # Output the results
+        print(f"\nSubspecialty: {subspecialty} ({len(rag_gpt3)} questions)")
+        print(f"************** RAG ***************")
+        print(f"GPT-3.5-turbo: {accuracy_rag_gpt3:.2f} | "
+              f"GPT-4: {accuracy_rag_gpt4:.2f} | "
+              f"Mistral-7b: {accuracy_rag_mistral_7b:.2f} | "
+              f"Mixtral-8x7B: {accuracy_rag_mixtral_8x7b:.2f} | "
+              f"Llama3-8B: {accuracy_rag_llama3_8b:.2f} | "
+              f"Llama3-70B: {accuracy_rag_llama3_70b:.2f}")
+
+        print(f"************** NO-RAG ***************")
+        print(f"GPT-3.5-turbo: {accuracy_gpt3:.2f} | "
+              f"GPT-4: {accuracy_gpt4:.2f} | "
+              f"Mistral-7b: {accuracy_mistral_7b:.2f} | "
+              f"Mixtral-8x7B: {accuracy_mixtral_8x7b:.2f} | "
+              f"Llama3-8B: {accuracy_llama3_8b:.2f} | "
+              f"Llama3-70B-instruct: {accuracy_llama3_70b:.2f}")
+
+
+def subspecialty_statistics():
+
+    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+    data_org = pd.read_csv(file_path)
+
+    total_len = len(data_org)
+
+    subspecialties = ['Breast Imaging', 'Cardiac', 'Chest', 'Computed Tomography', 'Emergency Radiology', 'Gastrointestinal',
+                      'Genitourinary', 'Head and Neck', 'MRI', 'Molecular Imaging',
+                      'Musculoskeletal', 'Neuroradiology', 'Nuclear Medicine', 'Obstetrics/Gynecology', 'Oncologic Imaging',
+                      'Pediatric', 'Radiation Oncology', 'Ultrasound', 'Vascular Imaging']
+
+    for subspecialty in subspecialties:
+        count = data_org[subspecialty].sum()
+        count = int(count)
+
+        # Output the results
+        print(f"{subspecialty}: {count} ({(count/total_len)*100:.0f}%)")
+
+
 
 
 if __name__ == '__main__':
@@ -971,5 +1133,7 @@ if __name__ == '__main__':
     csv_path = 'RSNA-CCA-QA.csv'
 
     # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0, chunk_size=1000, chunk_overlap=250)
-    evaluation_pvalues('RSNA')
-    # evaluation_boxpltos()
+    # evaluation_pvalues('RSNA')
+    # per_subspecialty_evaluation('RSNA')
+    # subspecialty_statistics()
+    evaluation_boxpltos()

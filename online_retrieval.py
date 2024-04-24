@@ -696,7 +696,7 @@ def evaluation_boxpltos():
 
 
 # Function to bootstrap accuracy and calculate its distribution
-def bootstrap_accuracy(data, n_iterations=1000):
+def bootstrap_accuracy(data, n_iterations=10000):
     accuracies = []
     for _ in range(n_iterations):
         # Sample with replacement
@@ -751,19 +751,19 @@ def evaluation_pvalues(benchmark):
     # Output the results
     print(f"Results from 1000 iterations of bootstrapping (p-values using two-tailed unpaired t-test) for {len(rag_gpt3)} questions:\n")
     print('Accuracy values:')
-    print(f"RAG (using GPT-3.5-turbo): {accuracy_rag_gpt3.mean():.2f} ± {accuracy_rag_gpt3.std():.2f}")
-    print(f"RAG (using GPT-4): {accuracy_rag_gpt4.mean():.2f} ± {accuracy_rag_gpt4.std():.2f}")
-    print(f"RAG (using Mistral_7b-instruct-v0.2): {accuracy_rag_mistral_7b.mean():.2f} ± {accuracy_rag_mistral_7b.std():.2f}")
-    print(f"RAG (using Mixtral_8x7B-instruct-v0.1): {accuracy_rag_mixtral_8x7b.mean():.2f} ± {accuracy_rag_mixtral_8x7b.std():.2f}")
-    print(f"RAG (using Llama3-8B): {accuracy_rag_llama3_8b.mean():.2f} ± {accuracy_rag_llama3_8b.std():.2f}")
-    print(f"RAG (using Llama3-70B-instruct): {accuracy_rag_llama3_70b.mean():.2f} ± {accuracy_rag_llama3_70b.std():.2f}")
+    print(f"RAG (using GPT-3.5-turbo): {accuracy_rag_gpt3.mean():.2f} ± {accuracy_rag_gpt3.std():.2f} ({np.percentile(accuracy_rag_gpt3, 2.5):.2f}, {np.percentile(accuracy_rag_gpt3, 97.5):.2f})")
+    print(f"RAG (using GPT-4): {accuracy_rag_gpt4.mean():.2f} ± {accuracy_rag_gpt4.std():.2f} ({np.percentile(accuracy_rag_gpt4, 2.5):.2f}, {np.percentile(accuracy_rag_gpt4, 97.5):.2f})")
+    print(f"RAG (using Mistral_7b-instruct-v0.2): {accuracy_rag_mistral_7b.mean():.2f} ± {accuracy_rag_mistral_7b.std():.2f} ({np.percentile(accuracy_rag_mistral_7b, 2.5):.2f}, {np.percentile(accuracy_rag_mistral_7b, 97.5):.2f})")
+    print(f"RAG (using Mixtral_8x7B-instruct-v0.1): {accuracy_rag_mixtral_8x7b.mean():.2f} ± {accuracy_rag_mixtral_8x7b.std():.2f} ({np.percentile(accuracy_rag_mixtral_8x7b, 2.5):.2f}, {np.percentile(accuracy_rag_mixtral_8x7b, 97.5):.2f})")
+    print(f"RAG (using Llama3-8B): {accuracy_rag_llama3_8b.mean():.2f} ± {accuracy_rag_llama3_8b.std():.2f} ({np.percentile(accuracy_rag_llama3_8b, 2.5):.2f}, {np.percentile(accuracy_rag_llama3_8b, 97.5):.2f})")
+    print(f"RAG (using Llama3-70B-instruct): {accuracy_rag_llama3_70b.mean():.2f} ± {accuracy_rag_llama3_70b.std():.2f} ({np.percentile(accuracy_rag_llama3_70b, 2.5):.2f}, {np.percentile(accuracy_rag_llama3_70b, 97.5):.2f})")
 
-    print(f"\nNO-RAG: GPT-3.5-turbo: {accuracy_gpt3.mean():.2f} ± {accuracy_gpt3.std():.2f}")
-    print(f"NO-RAG: GPT-4: {accuracy_gpt4.mean():.2f} ± {accuracy_gpt4.std():.2f}")
-    print(f"NO-RAG: Mistral_7b-instruct-v0.2: {accuracy_mistral_7b.mean():.2f} ± {accuracy_mistral_7b.std():.2f}")
-    print(f"NO-RAG: Mixtral_8x7B-instruct-v0.1: {accuracy_mixtral_8x7b.mean():.2f} ± {accuracy_mixtral_8x7b.std():.2f}")
-    print(f"NO-RAG: Llama3-8B: {accuracy_llama3_8b.mean():.2f} ± {accuracy_llama3_8b.std():.2f}")
-    print(f"NO-RAG: Llama3-70B-instruct: {accuracy_llama3_70b.mean():.2f} ± {accuracy_llama3_70b.std():.2f}")
+    print(f"\nNO-RAG: GPT-3.5-turbo: {accuracy_gpt3.mean():.2f} ± {accuracy_gpt3.std():.2f} ({np.percentile(accuracy_gpt3, 2.5):.2f}, {np.percentile(accuracy_gpt3, 97.5):.2f})")
+    print(f"NO-RAG: GPT-4: {accuracy_gpt4.mean():.2f} ± {accuracy_gpt4.std():.2f} ({np.percentile(accuracy_gpt4, 2.5):.2f}, {np.percentile(accuracy_gpt4, 97.5):.2f})")
+    print(f"NO-RAG: Mistral_7b-instruct-v0.2: {accuracy_mistral_7b.mean():.2f} ± {accuracy_mistral_7b.std():.2f} ({np.percentile(accuracy_mistral_7b, 2.5):.2f}, {np.percentile(accuracy_mistral_7b, 97.5):.2f})")
+    print(f"NO-RAG: Mixtral_8x7B-instruct-v0.1: {accuracy_mixtral_8x7b.mean():.2f} ± {accuracy_mixtral_8x7b.std():.2f} ({np.percentile(accuracy_mixtral_8x7b, 2.5):.2f}, {np.percentile(accuracy_mixtral_8x7b, 97.5):.2f})")
+    print(f"NO-RAG: Llama3-8B: {accuracy_llama3_8b.mean():.2f} ± {accuracy_llama3_8b.std():.2f} ({np.percentile(accuracy_llama3_8b, 2.5):.2f}, {np.percentile(accuracy_llama3_8b, 97.5):.2f})")
+    print(f"NO-RAG: Llama3-70B-instruct: {accuracy_llama3_70b.mean():.2f} ± {accuracy_llama3_70b.std():.2f} ({np.percentile(accuracy_llama3_70b, 2.5):.2f}, {np.percentile(accuracy_llama3_70b, 97.5):.2f})")
 
 
     # Use a t-test to compare the two systems' accuracies
@@ -842,7 +842,7 @@ def evaluation_pvalues(benchmark):
     _, p_value_rag_llama3_8b = ttest_ind(accuracy_rag_mistral_7b, accuracy_rag_llama3_8b)
     _, p_value_rag_llama3_70b = ttest_ind(accuracy_rag_mistral_7b, accuracy_rag_llama3_70b)
 
-    print('\nP-values for accuracy [RAG using Mixtral_8x7B-instruct-v0.1]:')
+    print('\nP-values for accuracy [RAG using Mistral_7b-instruct-v0.1]:')
     print(f"RAG vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
     print(f"RAG vs. GPT-4: {p_value_gpt4:.3f}")
     print(f"RAG vs. Mistral_7b: {p_value_mistral_7b:.3f}")
@@ -929,7 +929,7 @@ def evaluation_pvalues(benchmark):
     _, p_value_rag_mixtral_8x7b = ttest_ind(accuracy_rag_llama3_70b, accuracy_rag_mixtral_8x7b)
     _, p_value_rag_llama3_8b = ttest_ind(accuracy_rag_llama3_70b, accuracy_rag_llama3_8b)
 
-    print('\nP-values for accuracy [RAG using llama3-8B]:')
+    print('\nP-values for accuracy [RAG using llama3-70B]:')
     print(f"RAG vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
     print(f"RAG vs. GPT-4: {p_value_gpt4:.3f}")
     print(f"RAG vs. Mistral_7b: {p_value_mistral_7b:.3f}")
@@ -1057,20 +1057,20 @@ def per_subspecialty_evaluation(benchmark):
         # Output the results
         print(f"\nSubspecialty: {subspecialty} ({len(rag_gpt3)} questions)")
         print(f"************** RAG ***************")
-        print(f"GPT-3.5-turbo: {accuracy_rag_gpt3:.2f} | "
-              f"GPT-4: {accuracy_rag_gpt4:.2f} | "
-              f"Mistral-7b: {accuracy_rag_mistral_7b:.2f} | "
-              f"Mixtral-8x7B: {accuracy_rag_mixtral_8x7b:.2f} | "
-              f"Llama3-8B: {accuracy_rag_llama3_8b:.2f} | "
-              f"Llama3-70B: {accuracy_rag_llama3_70b:.2f}")
+        print(f"GPT-3.5-turbo: {accuracy_rag_gpt3 * 100:.0f}%  | "
+              f"GPT-4: {accuracy_rag_gpt4 * 100:.0f}%  | "
+              f"Mistral-7b: {accuracy_rag_mistral_7b * 100:.0f}%  | "
+              f"Mixtral-8x7B: {accuracy_rag_mixtral_8x7b * 100:.0f}%  | "
+              f"Llama3-8B: {accuracy_rag_llama3_8b * 100:.0f}%  | "
+              f"Llama3-70B: {accuracy_rag_llama3_70b * 100:.0f}% ")
 
         print(f"************** NO-RAG ***************")
-        print(f"GPT-3.5-turbo: {accuracy_gpt3:.2f} | "
-              f"GPT-4: {accuracy_gpt4:.2f} | "
-              f"Mistral-7b: {accuracy_mistral_7b:.2f} | "
-              f"Mixtral-8x7B: {accuracy_mixtral_8x7b:.2f} | "
-              f"Llama3-8B: {accuracy_llama3_8b:.2f} | "
-              f"Llama3-70B-instruct: {accuracy_llama3_70b:.2f}")
+        print(f"GPT-3.5-turbo: {accuracy_gpt3 * 100:.0f}% | "
+              f"GPT-4: {accuracy_gpt4 * 100:.0f}%  | "
+              f"Mistral-7b: {accuracy_mistral_7b * 100:.0f}%  | "
+              f"Mixtral-8x7B: {accuracy_mixtral_8x7b * 100:.0f}%  | "
+              f"Llama3-8B: {accuracy_llama3_8b * 100:.0f}%  | "
+              f"Llama3-70B-instruct: {accuracy_llama3_70b * 100:.0f}% ")
 
 
 def subspecialty_statistics():
@@ -1094,7 +1094,7 @@ def subspecialty_statistics():
 
 
 
-def factuality_completeness_plots():
+def completeness_plots():
 
     # file_path_RadioQA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
     file_path_RadioQA = '/home/soroosh/RadioQA_completeness.csv'
@@ -1115,7 +1115,8 @@ def factuality_completeness_plots():
                                       "Case_DOI", "Subspecialty",'Breast Imaging', 'Cardiac', 'Chest', 'Computed Tomography', 'Emergency Radiology', 'Gastrointestinal',
                                        'Genitourinary', 'Head and Neck', 'MRI', 'Molecular Imaging', "Interventional Radiology", "General/Other",
                                        'Musculoskeletal', 'Neuroradiology', 'Nuclear Medicine', 'Obstetrics/Gynecology', 'Oncologic Imaging',
-                                       'Pediatric', 'Radiation Oncology', 'Ultrasound', 'Vascular Imaging']).mean() * 100
+                                       'Pediatric', 'Radiation Oncology', 'Ultrasound', 'Vascular Imaging', 'fact_RAG_GPT3.5-turbo', 'fact_RAG_GPT4',
+                                      'fact_RAG_mistral-7b', 'fact_RAG_Mixtral8x7b', 'fact_RAG_llama3-8b', 'fact_RAG_llama3-70b']).mean() * 100
     method_percentages = method_means.round(0).astype(int)
 
     method_means_RadioQA = data_RadioQA.drop(columns=["Q-Num", "Eval_RAG_GPT3.5-turbo", "Eval_RAG_GPT4", "Eval_RAG_mistral-7b", "Eval_RAG_Mixtral8x7b",
@@ -1124,7 +1125,8 @@ def factuality_completeness_plots():
                                       "Sources RAG_GPT3.5", "Keywords_GPT-3.5-turbo", "RAG GPT4", "Sources RAG_GPT4", "RAG mistral-7b-instruct-v0.2",
                                       "Sources RAG mistral-7b-instruct-v0.2", "RAG Mixtral-8x7b", "Sources RAG Mixtral-8x7b", "RAG llama3-8b",
                                       "Sources RAG llama3-8b", "RAG llama3-70b", "Sources RAG llama3-70b", "BASELINE GPT-3.5", "BASELINE GPT-4",
-                                      "BASELINE mistral-7b-instruct-v0.2", "BASELINE mixtral-8x7b", "BASELINE llama3-8b", "BASELINE llama3-70b"]).mean() * 100
+                                      "BASELINE mistral-7b-instruct-v0.2", "BASELINE mixtral-8x7b", "BASELINE llama3-8b", "BASELINE llama3-70b", 'fact_RAG_GPT3.5-turbo', 'fact_RAG_GPT4',
+                                      'fact_RAG_mistral-7b', 'fact_RAG_Mixtral8x7b', 'fact_RAG_llama3-8b', 'fact_RAG_llama3-70b']).mean() * 100
     method_percentages_RadioQA = method_means_RadioQA.round(0).astype(int)
 
     # Set up the figure and subplots
@@ -1163,6 +1165,105 @@ def factuality_completeness_plots():
 
 
 
+def factuality_plots():
+
+    # file_path_RadioQA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
+    file_path_RadioQA = '/home/soroosh/RadioQA_factuality.csv'
+    # file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+    file_path = '/home/soroosh/RSNA-CCA-QA_factuality.csv'
+
+    data_RadioQA = pd.read_csv(file_path_RadioQA)
+    data = pd.read_csv(file_path)
+
+
+    method_means = data.drop(columns=["Q-Num", "Eval_RAG_GPT3.5-turbo", "Eval_RAG_GPT4", "Eval_RAG_mistral-7b", "Eval_RAG_Mixtral8x7b",
+                                      "Eval_RAG_llama3-8b", "Eval_RAG_llama3-70b", "Eval_GPT-3.5", "Eval_GPT-4", "Eval_mistral-7b", "Eval_mixtral-8x7b",
+                                      "Eval_llama3-8b", "Eval_llama3-70b", "Question", "Ground truth answer", "age", "gender", "RAG GPT3.5turbo",
+                                      "Sources RAG_GPT3.5", "Keywords_GPT-3.5-turbo", "RAG GPT4", "Sources RAG_GPT4", "RAG mistral-7b-instruct-v0.2",
+                                      "Sources RAG mistral-7b-instruct-v0.2", "RAG Mixtral-8x7b", "Sources RAG Mixtral-8x7b", "RAG llama3-8b",
+                                      "Sources RAG llama3-8b", "RAG llama3-70b", "Sources RAG llama3-70b", "BASELINE GPT-3.5", "BASELINE GPT-4",
+                                      "BASELINE mistral-7b-instruct-v0.2", "BASELINE mixtral-8x7b", "BASELINE llama3-8b", "BASELINE llama3-70b",
+                                      "Case_DOI", "Subspecialty",'Breast Imaging', 'Cardiac', 'Chest', 'Computed Tomography', 'Emergency Radiology', 'Gastrointestinal',
+                                       'Genitourinary', 'Head and Neck', 'MRI', 'Molecular Imaging', "Interventional Radiology", "General/Other",
+                                       'Musculoskeletal', 'Neuroradiology', 'Nuclear Medicine', 'Obstetrics/Gynecology', 'Oncologic Imaging',
+                                       'Pediatric', 'Radiation Oncology', 'Ultrasound', 'Vascular Imaging', 'Comp_RAG_GPT3.5-turbo', 'Comp_RAG_GPT4',
+                                      'Comp_RAG_mistral-7b', 'Comp_RAG_Mixtral8x7b', 'Comp_RAG_llama3-8b', 'Comp_RAG_llama3-70b', 'Comp_GPT-3.5', 'Comp_GPT-4',
+                                      'Comp_mistral-7b', 'Comp_mixtral-8x7b', 'Comp_llama3-8b', 'Comp_llama3-70b']).mean() * 100
+    method_percentages = method_means.round(0).astype(int)
+
+    method_means_RadioQA = data_RadioQA.drop(columns=["Q-Num", "Eval_RAG_GPT3.5-turbo", "Eval_RAG_GPT4", "Eval_RAG_mistral-7b", "Eval_RAG_Mixtral8x7b",
+                                      "Eval_RAG_llama3-8b", "Eval_RAG_llama3-70b", "Eval_GPT-3.5", "Eval_GPT-4", "Eval_mistral-7b", "Eval_mixtral-8x7b",
+                                      "Eval_llama3-8b", "Eval_llama3-70b", "Question", "Ground truth answer", "RAG GPT3.5turbo",
+                                      "Sources RAG_GPT3.5", "Keywords_GPT-3.5-turbo", "RAG GPT4", "Sources RAG_GPT4", "RAG mistral-7b-instruct-v0.2",
+                                      "Sources RAG mistral-7b-instruct-v0.2", "RAG Mixtral-8x7b", "Sources RAG Mixtral-8x7b", "RAG llama3-8b",
+                                      "Sources RAG llama3-8b", "RAG llama3-70b", "Sources RAG llama3-70b", "BASELINE GPT-3.5", "BASELINE GPT-4",
+                                      "BASELINE mistral-7b-instruct-v0.2", "BASELINE mixtral-8x7b", "BASELINE llama3-8b", "BASELINE llama3-70b", 'Comp_RAG_GPT3.5-turbo', 'Comp_RAG_GPT4',
+                                      'Comp_RAG_mistral-7b', 'Comp_RAG_Mixtral8x7b', 'Comp_RAG_llama3-8b', 'Comp_RAG_llama3-70b', 'Comp_GPT-3.5', 'Comp_GPT-4',
+                                      'Comp_mistral-7b', 'Comp_mixtral-8x7b', 'Comp_llama3-8b', 'Comp_llama3-70b']).mean() * 100
+    method_percentages_RadioQA = method_means_RadioQA.round(0).astype(int)
+
+    # Set up the figure and subplots
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(16, 16))
+
+    # Define colors for the bars and titles
+    colors = ['blue'] * 6
+    titles = ['A RSNA-RadioRAG Benchmark', 'B RadioQA Benchmark']
+
+    # Plot data for all methods in both ax1 and ax2 with specified changes
+    for ax, title, method_percentage in zip([ax1, ax2], titles, [method_percentages, method_percentages_RadioQA]):
+        method_percentage.plot(kind='bar', color=colors, ax=ax, width=0.25)
+        ax.set_title(title, fontsize=18, loc='left')
+        ax.set_xlabel('Model', fontsize=16)
+        ax.set_ylabel('Factuality [%]', fontsize=16)
+        ax.set_ylim(0, 100)
+        ax.grid(False)  # Remove grid lines
+        ax.set_xticklabels(['RRG+\nGPT-3.5-turbo', 'RRG+\nGPT-4', 'RRG+\nMistral-7B',
+                            'RRG+\nMixtral-8x7B', 'RRG+\nLlama3-8B', 'RRG+\nLlama3-70B'],
+                           fontsize=12, rotation=0, ha="center")
+
+        # Add percentage labels above bars
+        for i in ax.patches:
+            ax.text(i.get_x() + i.get_width() / 2, i.get_height() + 1, f'{i.get_height()}%', ha='center', va='bottom',
+                    fontsize=12)
+
+    # Set the general title for the figure
+    # fig.suptitle('Completeness Results', fontsize=20, va='bottom')
+
+    # Adjust the space between subplots
+    plt.subplots_adjust(hspace=0.3, top=0.95)
+
+    # Show the plot
+    plt.show()
+
+
+
+def age_sex_statistics():
+    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+
+    data = pd.read_csv(file_path)
+
+    # Calculating age statistics
+    median_age = data['age'].median()
+    mean_age = data['age'].mean()
+    std_dev_age = data['age'].std()
+    age_range = (data['age'].min(), data['age'].max())
+
+    # Counting total rows, and gender distribution
+    total_rows = data.shape[0]
+    total_female = data[data['gender'] == 'F'].shape[0]
+    percentage_female = (total_female / total_rows) * 100
+    total_male = data[data['gender'] == 'M'].shape[0]
+    percentage_male = (total_male / total_rows) * 100
+
+    # Output results
+    print(f"Median Age: {median_age}")
+    print(f"Mean Age ± SD: {mean_age:.0f} ± {std_dev_age:.0f}")
+    print(f"Age Range: {age_range}")
+
+    print(f"Total Rows: {total_rows}")
+    print(f"Total Female: {total_female}, Percentage of Females: {percentage_female:.0f}%")
+    print(f"Total Male: {total_male}, Percentage of Males: {percentage_male:.0f}%")
+
 
 if __name__ == '__main__':
     # question = 'I see a lesion in an MRI of the liver that is slightly hyperintense on T2 and hypointense on T1 relative to the surrounding liver parenchyma. The lesion shows heterogenous arterial enhancement and a washout in the venous phase. The lesion shows a central scar on T2w imaging. What is the most likely diagnosis?'
@@ -1194,16 +1295,20 @@ if __name__ == '__main__':
     # main_rag_single(question=question, llm_name=llm_name, llm_temperature=0, chunk_size=1000, chunk_overlap=200)
 
 
-    # llm_name="gpt-3.5-turbo"
-    llm_name="gpt-4"
+    llm_name="gpt-3.5-turbo"
+    # llm_name="gpt-4"
 
-    # csv_path = 'RSNA-CCA-QA_Mahshad_v3.csv'
+    csv_path = 'RSNA-CCA-QA_temp.csv'
     # csv_path = 'RSNA-CCA-QA_Soroosh.csv'
-    csv_path = 'RSNA-CCA-QA.csv'
+    # csv_path = 'RSNA-CCA-QA.csv'
 
     # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0, chunk_size=1000, chunk_overlap=250)
+
+    # evaluation_pvalues('RadioQA')
     # evaluation_pvalues('RSNA')
-    # per_subspecialty_evaluation('RSNA')
+    per_subspecialty_evaluation('RSNA')
     # subspecialty_statistics()
     # evaluation_boxpltos()
-    factuality_completeness_plots()
+    # completeness_plots()
+    # factuality_plots()
+    # age_sex_statistics()

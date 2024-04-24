@@ -43,6 +43,7 @@ from langchain.prompts import ChatPromptTemplate
 from langchain.load import dumps, loads
 from langchain_community.llms import Replicate
 from langchain.chains import RetrievalQA
+from langchain_community.llms import Ollama
 
 
 
@@ -338,6 +339,164 @@ def main_rag_bothllms(csv_path, llm_temperature=0.1, embedding_func=HuggingFaceE
 
 
 
+def main_rag_fourllms(csv_path, llm_temperature=0.1, embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1):
+
+    df = pd.read_csv(csv_path)
+    # updated_file_path = 'output_' + csv_path
+    updated_file_path = csv_path
+    questions = df['Question'].tolist()
+    q_nums = df['Q-Num'].tolist()
+
+    for idx, question in enumerate(tqdm(questions)):
+        working_df = df[df['Q-Num'] == q_nums[idx]]
+        keywords_str = working_df['Keywords_GPT-3.5-turbo'].values[0]
+        keywords = eval(keywords_str)
+
+        if len(keywords) > 5:
+            keywords = keywords[:5]
+        # print(keywords)
+        urls = radiopaedia_url_finder(keywords=keywords)
+        urls = list(set(urls))
+        print(len(urls))
+
+        full_docs = []
+        for url in urls:
+            new_doc = vectorstore_adder(url)
+            full_docs.append(new_doc)
+
+        # Split
+        text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+        splits = text_splitter.split_documents(full_docs)
+        print(len(splits))
+
+        vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
+        # vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
+
+        retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
+
+        retrieved_docs = retriever.get_relevant_documents(question)
+        sources = []
+        for retrieved_doc in retrieved_docs:
+            sources.append(retrieved_doc.metadata['source'])
+        sources = list(set(sources))
+
+        #### RETRIEVAL and GENERATION ####
+
+        ########### LLM 1: Mistral-7B
+        template = """You are a helpful expert medical research assistant.
+        Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know. 
+        Use one sentence only and keep the answer concise.:
+
+        Context: {context}
+
+        Question: {question}
+        """
+        prompt = ChatPromptTemplate.from_template(template)
+
+        # Post-processing
+        def format_docs(docs):
+            return "\n\n".join(doc.page_content for doc in docs)
+
+        llm = Replicate(
+            model='mistralai/mistral-7b-instruct-v0.2:79052a3adbba8116ebc6697dcba67ad0d58feff23e7aeb2f103fc9aa545f9269',
+            model_kwargs={"temperature": llm_temperature, "max_length": max_length, "top_p": top_p})
+        rag_chain = (
+                {"context": retriever | format_docs, "question": RunnablePassthrough()}
+                | prompt
+                | llm
+                | StrOutputParser()
+        )
+
+        row_to_update = df[df['Q-Num'] == q_nums[idx]].index
+
+        completion = rag_chain.invoke(question)
+        df.loc[row_to_update, 'RAG mistral-7b-instruct-v0.2'] = completion
+        df.loc[row_to_update, 'Sources RAG mistral-7b-instruct-v0.2'] = ', '.join(sources)
+
+
+        ########### LLM 2: Mixtral 8x7B
+        template = """You are a helpful expert medical research assistant.
+        Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know. 
+        Use one sentence only and keep the answer concise.:
+
+        Context: {context}
+
+        Question: {question}
+        """
+        prompt = ChatPromptTemplate.from_template(template)
+
+        llm = Replicate(
+            model='mistralai/mixtral-8x7b-instruct-v0.1:5d78bcd7a992c4b793465bcdcf551dc2ab9668d12bb7aa714557a21c1e77041c',
+            model_kwargs={"temperature": llm_temperature, "max_length": max_length, "top_p": top_p},)
+        rag_chain = (
+                {"context": retriever | format_docs, "question": RunnablePassthrough()}
+                | prompt
+                | llm
+                | StrOutputParser()
+        )
+        completion = rag_chain.invoke(question)
+        df.loc[row_to_update, 'RAG Mixtral-8x7b'] = completion
+        df.loc[row_to_update, 'Sources RAG Mixtral-8x7b'] = ', '.join(sources)
+
+
+
+        ########### LLM 3: GPT-4
+        template = """You are a helpful expert medical research assistant.
+        Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know. 
+        Use one sentence only and keep the answer concise.:
+
+        Context: {context}
+
+        Question: {question}
+        """
+        prompt = ChatPromptTemplate.from_template(template)
+
+        # LLM
+        llm = ChatOpenAI(model_name='gpt-4', temperature=0.0)
+
+        # Chain
+        rag_chain = (
+                {"context": retriever | format_docs, "question": RunnablePassthrough()}
+                | prompt
+                | llm
+                | StrOutputParser())
+
+        # Question
+        completion = rag_chain.invoke(question)
+
+        df.loc[row_to_update, 'RAG GPT4'] = completion
+        df.loc[row_to_update, 'Sources RAG_GPT4'] = ', '.join(sources)
+
+
+
+        ########### LLM 4: Llama3-8B
+        template = """You are a helpful expert medical research assistant.
+        Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know.
+        Use one sentence only and keep the answer concise.:
+
+        Context: {context}
+
+        Question: {question}
+        """
+        prompt = ChatPromptTemplate.from_template(template)
+
+        llm = Ollama(model="llama3:8b", temperature=0.0, stop=['<|eot_id|>'], top_p=top_p)
+        rag_chain = (
+                {"context": retriever | format_docs, "question": RunnablePassthrough()}
+                | prompt
+                | llm
+                | StrOutputParser()
+        )
+        completion = rag_chain.invoke(question)
+        df.loc[row_to_update, 'RAG llama3-8b'] = completion
+        df.loc[row_to_update, 'Sources RAG llama3-8b'] = ', '.join(sources)
+
+        df.to_csv(updated_file_path, index=False)
+
+    df.to_csv(updated_file_path, index=False)
+
+
+
 def radiopaedia_url_finder(keywords=['biconvex structure', ' CT']):
     output_links = []
 
@@ -552,14 +711,17 @@ if __name__ == '__main__':
     # llm_name="mistral-7b"
     # llm_name="mixtral-8x7b"
 
-    # csv_path = 'RadioQA.csv'
-    csv_path = 'RSNA-CCA-QA.csv'
+    csv_path = 'RSNA-CCA-QA_temp.csv'
+    # csv_path = 'RSNA-CCA-QA.csv'
     # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1)
     # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, max_length=512, top_p=1)
 
 
-    # llm_name="mistral-7b"
-    # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, max_length=512, top_p=1)
-    # llm_name="mixtral-8x7b"
-    # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, max_length=512, top_p=1)
-    main_rag_bothllms(csv_path=csv_path, llm_temperature=0.1, max_length=512, top_p=1)
+    llm_name="mistral-7b"
+    main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, max_length=512, top_p=1)
+    llm_name="mixtral-8x7b"
+    main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, max_length=512, top_p=1)
+    main_rag_fourllms(csv_path=csv_path, llm_temperature=0.1, max_length=512, top_p=1)
+
+
+    # main_rag_bothllms(csv_path=csv_path, llm_temperature=0.1, max_length=512, top_p=1)

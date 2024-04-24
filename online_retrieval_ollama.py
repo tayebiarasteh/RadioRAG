@@ -15,11 +15,8 @@ from pypdf import PdfReader
 import openai
 from openai import OpenAI
 import numpy as np
-import matplotlib.pyplot as plt
 from langchain.docstore.document import Document
-from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
 from sklearn.utils import resample
-from scipy.stats import ttest_ind
 
 
 import requests
@@ -43,7 +40,6 @@ from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain.prompts import ChatPromptTemplate
 from langchain.load import dumps, loads
-from langchain_community.llms import Replicate
 from langchain.chains import RetrievalQA
 
 
@@ -356,28 +352,101 @@ def main_rag_bothllms(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_over
         df.loc[row_to_update, 'Sources RAG llama3-8b'] = ', '.join(sources)
 
 
-        # # Prompt
-        # template = """You are a helpful expert medical research assistant.
-        # Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know.
-        # Use one sentence only and keep the answer concise.:
-        #
-        # Context: {context}
-        #
-        # Question: {question}
-        # """
-        # prompt = ChatPromptTemplate.from_template(template)
-        #
-        # llm = Ollama(model="llama3:70b-instruct", temperature=llm_temperature, stop=['<|eot_id|>'], top_p=top_p)
-        # rag_chain = (
-        #         {"context": retriever | format_docs, "question": RunnablePassthrough()}
-        #         | prompt
-        #         | llm
-        #         | StrOutputParser()
-        # )
-        # completion = rag_chain.invoke(question)
-        # df.loc[row_to_update, 'RAG llama3-70b'] = completion
-        # df.loc[row_to_update, 'Sources RAG llama3-70b'] = ', '.join(sources)
+        # Prompt
+        template = """You are a helpful expert medical research assistant.
+        Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know.
+        Use one sentence only and keep the answer concise.:
 
+        Context: {context}
+
+        Question: {question}
+        """
+        prompt = ChatPromptTemplate.from_template(template)
+
+        llm = Ollama(model="llama3:70b-instruct", temperature=llm_temperature, stop=['<|eot_id|>'], top_p=top_p)
+        rag_chain = (
+                {"context": retriever | format_docs, "question": RunnablePassthrough()}
+                | prompt
+                | llm
+                | StrOutputParser()
+        )
+        completion = rag_chain.invoke(question)
+        df.loc[row_to_update, 'RAG llama3-70b'] = completion
+        df.loc[row_to_update, 'Sources RAG llama3-70b'] = ', '.join(sources)
+
+
+        df.to_csv(updated_file_path, index=False)
+
+    df.to_csv(updated_file_path, index=False)
+
+
+def main_rag_llama3_70b(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_overlap=200, top_p=1):
+
+    df = pd.read_csv(csv_path)
+    # updated_file_path = 'output_' + csv_path
+    updated_file_path = csv_path
+    questions = df['Question'].tolist()
+    q_nums = df['Q-Num'].tolist()
+
+    for idx, question in enumerate(tqdm(questions)):
+        working_df = df[df['Q-Num'] == q_nums[idx]]
+        keywords_str = working_df['Keywords_GPT-3.5-turbo'].values[0]
+        keywords = eval(keywords_str)
+
+        if len(keywords) > 5:
+            keywords = keywords[:5]
+        # print(keywords)
+        urls = radiopaedia_url_finder(keywords=keywords)
+        urls = list(set(urls))
+        print(len(urls))
+
+        full_docs = []
+        for url in urls:
+            new_doc = vectorstore_adder(url)
+            full_docs.append(new_doc)
+
+        # Split
+        text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+        splits = text_splitter.split_documents(full_docs)
+        print(len(splits))
+
+        vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
+
+        retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
+
+        retrieved_docs = retriever.get_relevant_documents(question)
+        sources = []
+        for retrieved_doc in retrieved_docs:
+            sources.append(retrieved_doc.metadata['source'])
+        sources = list(set(sources))
+
+        #### RETRIEVAL and GENERATION ####
+        # Post-processing
+        def format_docs(docs):
+            return "\n\n".join(doc.page_content for doc in docs)
+        row_to_update = df[df['Q-Num'] == q_nums[idx]].index
+
+        # Prompt
+        template = """You are a helpful expert medical research assistant.
+        Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know.
+        Use one sentence only and keep the answer concise.:
+
+        Context: {context}
+
+        Question: {question}
+        """
+        prompt = ChatPromptTemplate.from_template(template)
+
+        llm = Ollama(model="llama3:70b-instruct", temperature=llm_temperature, stop=['<|eot_id|>'], top_p=top_p)
+        rag_chain = (
+                {"context": retriever | format_docs, "question": RunnablePassthrough()}
+                | prompt
+                | llm
+                | StrOutputParser()
+        )
+        completion = rag_chain.invoke(question)
+        df.loc[row_to_update, 'RAG llama3-70b'] = completion
+        df.loc[row_to_update, 'Sources RAG llama3-70b'] = ', '.join(sources)
 
         df.to_csv(updated_file_path, index=False)
 
@@ -389,17 +458,19 @@ def main_rag_bothllms(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_over
 
 if __name__ == '__main__':
 
-    # llm_name="llama3-8b"
-    # llm_name="llama3-70b"
-
     # csv_path = 'RadioQA.csv'
-    csv_path = 'RSNA-CCA-QA.csv'
+    # csv_path = 'RSNA-CCA-QA.csv'
     # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, chunk_size=1000, chunk_overlap=200, top_p=1)
     # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, top_p=1)
 
 
+    # main_rag_bothllms(csv_path=csv_path, llm_temperature=0.0, top_p=1)
+
+    csv_path = 'RSNA-CCA-QA_temp.csv'
     # llm_name="llama3-8b"
     # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, top_p=1)
-    llm_name="llama3-70b"
-    main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, top_p=1)
-    # main_rag_bothllms(csv_path=csv_path, llm_temperature=0.0, top_p=1)
+    # llm_name="llama3-70b"
+    # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, top_p=1)
+
+    # csv_path = 'RSNA-CCA-QA_Mahshad_v4.csv'
+    main_rag_llama3_70b(csv_path=csv_path, llm_temperature=0.0, top_p=1)

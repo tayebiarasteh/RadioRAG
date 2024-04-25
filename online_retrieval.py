@@ -575,7 +575,7 @@ def reciprocal_rank_fusion(results: list[list], k=60):
 def evaluation_boxpltos():
 
     file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
-    file_path_RSNA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+    file_path_RSNA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
     data_RSNA = pd.read_csv(file_path)
     data = pd.read_csv(file_path_RSNA)
 
@@ -685,7 +685,7 @@ def evaluation_boxpltos():
         # ax.set_yticklabels(['{:.1f}'.format(y) for y in y_ticks], fontsize=16)
 
     # Configure both subplots
-    configure_plot(ax1, 'A RSNA-RadioRAG Benchmark', data_to_plot)
+    configure_plot(ax1, 'A RSNA-2-RRGQA Benchmark', data_to_plot)
     configure_plot(ax2, 'B RadioQA Benchmark', data_to_plot_RSNA)
 
     # Adjust the space between subplots
@@ -713,7 +713,7 @@ def evaluation_pvalues(benchmark):
     if benchmark == 'RadioQA':
         file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
     elif benchmark == 'RSNA':
-        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
     data = pd.read_csv(file_path)
 
     rag_gpt3 = data['Eval_RAG_GPT3.5-turbo'].tolist()
@@ -1014,7 +1014,7 @@ def per_subspecialty_evaluation(benchmark):
     if benchmark == 'RadioQA':
         file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
     elif benchmark == 'RSNA':
-        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
     data_org = pd.read_csv(file_path)
 
     subspecialties = ['Breast Imaging', 'Cardiac', 'Chest', 'Computed Tomography', 'Emergency Radiology', 'Gastrointestinal',
@@ -1046,6 +1046,7 @@ def per_subspecialty_evaluation(benchmark):
         accuracy_rag_mixtral_8x7b = np.array(rag_mixtral_8x7b).mean()
         accuracy_rag_llama3_8b = np.array(rag_llama3_8b).mean()
         accuracy_rag_llama3_70b = np.array(rag_llama3_70b).mean()
+        rag_average = int(accuracy_rag_gpt3 + accuracy_rag_gpt4 + accuracy_rag_mistral_7b + accuracy_rag_mixtral_8x7b + accuracy_rag_llama3_8b + accuracy_rag_llama3_70b) / 6
 
         accuracy_gpt3 = np.array(gpt3).mean()
         accuracy_gpt4 = np.array(gpt4).mean()
@@ -1053,29 +1054,32 @@ def per_subspecialty_evaluation(benchmark):
         accuracy_mixtral_8x7b = np.array(mixtral_8x7b).mean()
         accuracy_llama3_8b = np.array(llama3_8b).mean()
         accuracy_llama3_70b = np.array(llama3_70b).mean()
+        normal_average = int(accuracy_gpt3 + accuracy_gpt4 + accuracy_mistral_7b + accuracy_mixtral_8x7b + accuracy_llama3_8b + accuracy_llama3_70b) / 6
 
         # Output the results
         print(f"\nSubspecialty: {subspecialty} ({len(rag_gpt3)} questions)")
         print(f"************** RAG ***************")
-        print(f"GPT-3.5-turbo: {accuracy_rag_gpt3 * 100:.0f}%  | "
-              f"GPT-4: {accuracy_rag_gpt4 * 100:.0f}%  | "
-              f"Mistral-7b: {accuracy_rag_mistral_7b * 100:.0f}%  | "
-              f"Mixtral-8x7B: {accuracy_rag_mixtral_8x7b * 100:.0f}%  | "
-              f"Llama3-8B: {accuracy_rag_llama3_8b * 100:.0f}%  | "
-              f"Llama3-70B: {accuracy_rag_llama3_70b * 100:.0f}% ")
+        print(f"GPT-3.5-turbo: {accuracy_rag_gpt3:.2f} | "
+              f"GPT-4: {accuracy_rag_gpt4:.2f} | "
+              f"Mistral-7b: {accuracy_rag_mistral_7b:.2f} | "
+              f"Mixtral-8x7B: {accuracy_rag_mixtral_8x7b:.2f} | "
+              f"Llama3-8B: {accuracy_rag_llama3_8b:.2f} | "
+              f"Llama3-70B: {accuracy_rag_llama3_70b:.2f} | "
+              f"Average: {rag_average:.2f}")
 
         print(f"************** NO-RAG ***************")
-        print(f"GPT-3.5-turbo: {accuracy_gpt3 * 100:.0f}% | "
-              f"GPT-4: {accuracy_gpt4 * 100:.0f}%  | "
-              f"Mistral-7b: {accuracy_mistral_7b * 100:.0f}%  | "
-              f"Mixtral-8x7B: {accuracy_mixtral_8x7b * 100:.0f}%  | "
-              f"Llama3-8B: {accuracy_llama3_8b * 100:.0f}%  | "
-              f"Llama3-70B-instruct: {accuracy_llama3_70b * 100:.0f}% ")
+        print(f"GPT-3.5-turbo: {accuracy_gpt3:.2f} | "
+              f"GPT-4: {accuracy_gpt4:.2f} | "
+              f"Mistral-7b: {accuracy_mistral_7b:.2f} | "
+              f"Mixtral-8x7B: {accuracy_mixtral_8x7b:.2f} | "
+              f"Llama3-8B: {accuracy_llama3_8b:.2f} | "
+              f"Llama3-70B-instruct: {accuracy_llama3_70b:.2f} | "
+              f"Llama3-70B-instruct: {normal_average:.2f}")
 
 
 def subspecialty_statistics():
 
-    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
     data_org = pd.read_csv(file_path)
 
     total_len = len(data_org)
@@ -1096,10 +1100,8 @@ def subspecialty_statistics():
 
 def completeness_plots():
 
-    # file_path_RadioQA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
-    file_path_RadioQA = '/home/soroosh/RadioQA_completeness.csv'
-    # file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
-    file_path = '/home/soroosh/RSNA-CCA-QA_completeness.csv'
+    file_path_RadioQA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
+    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
 
     data_RadioQA = pd.read_csv(file_path_RadioQA)
     data = pd.read_csv(file_path)
@@ -1134,7 +1136,7 @@ def completeness_plots():
 
     # Define colors for the bars and titles
     colors = ['blue'] * 6 + ['orange'] * 6
-    titles = ['A RSNA-RadioRAG Benchmark', 'B RadioQA Benchmark']
+    titles = ['A RSNA-2-RRGQA Benchmark', 'B RadioQA Benchmark']
 
     # Plot data for all methods in both ax1 and ax2 with specified changes
     for ax, title, method_percentage in zip([ax1, ax2], titles, [method_percentages, method_percentages_RadioQA]):
@@ -1149,10 +1151,12 @@ def completeness_plots():
                             'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B', 'Llama3-8B', 'Llama3-70B'],
                            fontsize=12, rotation=0, ha="center")
 
+        ax.set_yticklabels(np.linspace(ax.get_yticks()[0], ax.get_yticks()[-1], len(ax.get_yticks())).astype(int), fontsize=12)
+
         # Add percentage labels above bars
         for i in ax.patches:
             ax.text(i.get_x() + i.get_width() / 2, i.get_height() + 1, f'{i.get_height()}%', ha='center', va='bottom',
-                    fontsize=12)
+                    fontsize=14)
 
     # Set the general title for the figure
     # fig.suptitle('Completeness Results', fontsize=20, va='bottom')
@@ -1169,7 +1173,7 @@ def factuality_plots():
 
     # file_path_RadioQA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
     file_path_RadioQA = '/home/soroosh/RadioQA_factuality.csv'
-    # file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+    # file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
     file_path = '/home/soroosh/RSNA-CCA-QA_factuality.csv'
 
     data_RadioQA = pd.read_csv(file_path_RadioQA)
@@ -1207,24 +1211,25 @@ def factuality_plots():
 
     # Define colors for the bars and titles
     colors = ['blue'] * 6
-    titles = ['A RSNA-RadioRAG Benchmark', 'B RadioQA Benchmark']
+    titles = ['A RSNA-2-RRGQA Benchmark', 'B RadioQA Benchmark']
 
     # Plot data for all methods in both ax1 and ax2 with specified changes
     for ax, title, method_percentage in zip([ax1, ax2], titles, [method_percentages, method_percentages_RadioQA]):
         method_percentage.plot(kind='bar', color=colors, ax=ax, width=0.25)
-        ax.set_title(title, fontsize=18, loc='left')
-        ax.set_xlabel('Model', fontsize=16)
-        ax.set_ylabel('Factuality [%]', fontsize=16)
+        ax.set_title(title, fontsize=20, loc='left')
+        ax.set_xlabel('Model', fontsize=18)
+        ax.set_ylabel('Factuality [%]', fontsize=18)
         ax.set_ylim(0, 100)
         ax.grid(False)  # Remove grid lines
         ax.set_xticklabels(['RRG+\nGPT-3.5-turbo', 'RRG+\nGPT-4', 'RRG+\nMistral-7B',
                             'RRG+\nMixtral-8x7B', 'RRG+\nLlama3-8B', 'RRG+\nLlama3-70B'],
-                           fontsize=12, rotation=0, ha="center")
+                           fontsize=14, rotation=0, ha="center")
+        ax.set_yticklabels(np.linspace(ax.get_yticks()[0], ax.get_yticks()[-1], len(ax.get_yticks())).astype(int), fontsize=14)
 
         # Add percentage labels above bars
         for i in ax.patches:
             ax.text(i.get_x() + i.get_width() / 2, i.get_height() + 1, f'{i.get_height()}%', ha='center', va='bottom',
-                    fontsize=12)
+                    fontsize=16)
 
     # Set the general title for the figure
     # fig.suptitle('Completeness Results', fontsize=20, va='bottom')
@@ -1238,7 +1243,7 @@ def factuality_plots():
 
 
 def age_sex_statistics():
-    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
+    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
 
     data = pd.read_csv(file_path)
 
@@ -1300,15 +1305,15 @@ if __name__ == '__main__':
 
     csv_path = 'RSNA-CCA-QA_temp.csv'
     # csv_path = 'RSNA-CCA-QA_Soroosh.csv'
-    # csv_path = 'RSNA-CCA-QA.csv'
+    # csv_path = 'RSNA-2-RRGQA.csv'
 
     # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0, chunk_size=1000, chunk_overlap=250)
 
     # evaluation_pvalues('RadioQA')
     # evaluation_pvalues('RSNA')
-    per_subspecialty_evaluation('RSNA')
+    # per_subspecialty_evaluation('RSNA')
     # subspecialty_statistics()
-    # evaluation_boxpltos()
+    evaluation_boxpltos()
     # completeness_plots()
     # factuality_plots()
     # age_sex_statistics()

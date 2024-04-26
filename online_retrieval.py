@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 from langchain.docstore.document import Document
 from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
 from sklearn.utils import resample
-from scipy.stats import ttest_ind
+from scipy.stats import ttest_ind, ttest_rel
 
 
 import requests
@@ -708,13 +708,13 @@ def bootstrap_accuracy(data, n_iterations=10000):
 
 
 
-def evaluation_pvalues(benchmark):
-
+def evaluation_p_values_table(benchmark='RSNA'):
     if benchmark == 'RadioQA':
         file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
     elif benchmark == 'RSNA':
         file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
     data = pd.read_csv(file_path)
+    df = pd.DataFrame([])
 
     rag_gpt3 = data['Eval_RAG_GPT3.5-turbo'].tolist()
     rag_gpt4 = data['Eval_RAG_GPT4'].tolist()
@@ -745,268 +745,77 @@ def evaluation_pvalues(benchmark):
     accuracy_llama3_8b = bootstrap_accuracy(np.array(llama3_8b))
     accuracy_llama3_70b = bootstrap_accuracy(np.array(llama3_70b))
 
-    # mean_accuracy_system1, std_accuracy_system1 = rag.mean(), rag.std()
-    # mean_accuracy_system2, std_accuracy_system2 = gpt3.mean(), gpt3.std()
-
     # Output the results
     print(f"Results from 1000 iterations of bootstrapping (p-values using two-tailed unpaired t-test) for {len(rag_gpt3)} questions:\n")
     print('Accuracy values:')
-    print(f"RAG (using GPT-3.5-turbo): {accuracy_rag_gpt3.mean():.2f} ± {accuracy_rag_gpt3.std():.2f} ({np.percentile(accuracy_rag_gpt3, 2.5):.2f}, {np.percentile(accuracy_rag_gpt3, 97.5):.2f})")
-    print(f"RAG (using GPT-4): {accuracy_rag_gpt4.mean():.2f} ± {accuracy_rag_gpt4.std():.2f} ({np.percentile(accuracy_rag_gpt4, 2.5):.2f}, {np.percentile(accuracy_rag_gpt4, 97.5):.2f})")
-    print(f"RAG (using Mistral_7b-instruct-v0.2): {accuracy_rag_mistral_7b.mean():.2f} ± {accuracy_rag_mistral_7b.std():.2f} ({np.percentile(accuracy_rag_mistral_7b, 2.5):.2f}, {np.percentile(accuracy_rag_mistral_7b, 97.5):.2f})")
-    print(f"RAG (using Mixtral_8x7B-instruct-v0.1): {accuracy_rag_mixtral_8x7b.mean():.2f} ± {accuracy_rag_mixtral_8x7b.std():.2f} ({np.percentile(accuracy_rag_mixtral_8x7b, 2.5):.2f}, {np.percentile(accuracy_rag_mixtral_8x7b, 97.5):.2f})")
-    print(f"RAG (using Llama3-8B): {accuracy_rag_llama3_8b.mean():.2f} ± {accuracy_rag_llama3_8b.std():.2f} ({np.percentile(accuracy_rag_llama3_8b, 2.5):.2f}, {np.percentile(accuracy_rag_llama3_8b, 97.5):.2f})")
-    print(f"RAG (using Llama3-70B-instruct): {accuracy_rag_llama3_70b.mean():.2f} ± {accuracy_rag_llama3_70b.std():.2f} ({np.percentile(accuracy_rag_llama3_70b, 2.5):.2f}, {np.percentile(accuracy_rag_llama3_70b, 97.5):.2f})")
+    string_accuracy_rag_gpt3 = f"{accuracy_rag_gpt3.mean():.2f} ± {accuracy_rag_gpt3.std():.2f} ({np.percentile(accuracy_rag_gpt3, 2.5):.2f}, {np.percentile(accuracy_rag_gpt3, 97.5):.2f})"
+    print(f"RAG (using GPT-3.5-turbo): {string_accuracy_rag_gpt3}")
 
-    print(f"\nNO-RAG: GPT-3.5-turbo: {accuracy_gpt3.mean():.2f} ± {accuracy_gpt3.std():.2f} ({np.percentile(accuracy_gpt3, 2.5):.2f}, {np.percentile(accuracy_gpt3, 97.5):.2f})")
-    print(f"NO-RAG: GPT-4: {accuracy_gpt4.mean():.2f} ± {accuracy_gpt4.std():.2f} ({np.percentile(accuracy_gpt4, 2.5):.2f}, {np.percentile(accuracy_gpt4, 97.5):.2f})")
-    print(f"NO-RAG: Mistral_7b-instruct-v0.2: {accuracy_mistral_7b.mean():.2f} ± {accuracy_mistral_7b.std():.2f} ({np.percentile(accuracy_mistral_7b, 2.5):.2f}, {np.percentile(accuracy_mistral_7b, 97.5):.2f})")
-    print(f"NO-RAG: Mixtral_8x7B-instruct-v0.1: {accuracy_mixtral_8x7b.mean():.2f} ± {accuracy_mixtral_8x7b.std():.2f} ({np.percentile(accuracy_mixtral_8x7b, 2.5):.2f}, {np.percentile(accuracy_mixtral_8x7b, 97.5):.2f})")
-    print(f"NO-RAG: Llama3-8B: {accuracy_llama3_8b.mean():.2f} ± {accuracy_llama3_8b.std():.2f} ({np.percentile(accuracy_llama3_8b, 2.5):.2f}, {np.percentile(accuracy_llama3_8b, 97.5):.2f})")
-    print(f"NO-RAG: Llama3-70B-instruct: {accuracy_llama3_70b.mean():.2f} ± {accuracy_llama3_70b.std():.2f} ({np.percentile(accuracy_llama3_70b, 2.5):.2f}, {np.percentile(accuracy_llama3_70b, 97.5):.2f})")
+    string_accuracy_rag_gpt4 = f"{accuracy_rag_gpt4.mean():.2f} ± {accuracy_rag_gpt4.std():.2f} ({np.percentile(accuracy_rag_gpt4, 2.5):.2f}, {np.percentile(accuracy_rag_gpt4, 97.5):.2f})"
+    print(f"RAG (using GPT-4): {string_accuracy_rag_gpt4}")
 
+    string_accuracy_rag_mistral = f"{accuracy_rag_mistral_7b.mean():.2f} ± {accuracy_rag_mistral_7b.std():.2f} ({np.percentile(accuracy_rag_mistral_7b, 2.5):.2f}, {np.percentile(accuracy_rag_mistral_7b, 97.5):.2f})"
+    print(f"RAG (using Mistral_7b-instruct-v0.2): {string_accuracy_rag_mistral}")
 
-    # Use a t-test to compare the two systems' accuracies
-    _, p_value_gpt3 = ttest_ind(accuracy_rag_gpt3, accuracy_gpt3)
-    _, p_value_gpt4 = ttest_ind(accuracy_rag_gpt3, accuracy_gpt4)
-    _, p_value_mistral_7b = ttest_ind(accuracy_rag_gpt3, accuracy_mistral_7b)
-    _, p_value_mixtral_8x7b = ttest_ind(accuracy_rag_gpt3, accuracy_mixtral_8x7b)
-    _, p_value_llama3_8b = ttest_ind(accuracy_rag_gpt3, accuracy_llama3_8b)
-    _, p_value_llama3_70b = ttest_ind(accuracy_rag_gpt3, accuracy_llama3_70b)
+    string_accuracy_rag_mixtral = f"{accuracy_rag_mixtral_8x7b.mean():.2f} ± {accuracy_rag_mixtral_8x7b.std():.2f} ({np.percentile(accuracy_rag_mixtral_8x7b, 2.5):.2f}, {np.percentile(accuracy_rag_mixtral_8x7b, 97.5):.2f})"
+    print(f"RAG (using Mixtral_8x7B-instruct-v0.1): {string_accuracy_rag_mixtral}")
 
-    _, p_value_rag_gpt4 = ttest_ind(accuracy_rag_gpt3, accuracy_rag_gpt4)
-    _, p_value_rag_mistral_7b = ttest_ind(accuracy_rag_gpt3, accuracy_rag_mistral_7b)
-    _, p_value_rag_mixtral_8x7b = ttest_ind(accuracy_rag_gpt3, accuracy_rag_mixtral_8x7b)
-    _, p_value_rag_llama3_8b = ttest_ind(accuracy_rag_gpt3, accuracy_rag_llama3_8b)
-    _, p_value_rag_llama3_70b = ttest_ind(accuracy_rag_gpt3, accuracy_rag_llama3_70b)
+    string_accuracy_rag_llama3_8b = f"{accuracy_rag_llama3_8b.mean():.2f} ± {accuracy_rag_llama3_8b.std():.2f} ({np.percentile(accuracy_rag_llama3_8b, 2.5):.2f}, {np.percentile(accuracy_rag_llama3_8b, 97.5):.2f})"
+    print(f"RAG (using Llama3-8B): {string_accuracy_rag_llama3_8b}")
 
-    print('\n**********************************************************')
-    print('\n**********************************************************')
-    print('\n**********************************************************')
-
-    print('\nP-values for accuracy [RAG using GPT-3.5-turbo]:')
-    print(f"RAG vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
-    print(f"RAG vs. GPT-4: {p_value_gpt4:.3f}")
-    print(f"RAG vs. Mistral_7b-instruct-v0.2: {p_value_mistral_7b:.3f}")
-    print(f"RAG vs. Mixtral_8x7B-instruct-v0.1: {p_value_mixtral_8x7b:.3f}")
-    print(f"RAG vs. llama3_8b: {p_value_llama3_8b:.3f}")
-    print(f"RAG vs. llama3_70b: {p_value_llama3_70b:.3f}")
-    print(f"RAG vs. RAG+GPT-4: {p_value_rag_gpt4:.3f}")
-    print(f"RAG vs. RAG+Mistral_7b: {p_value_rag_mistral_7b:.3f}")
-    print(f"RAG vs. RAG+Mixtral: {p_value_rag_mixtral_8x7b:.3f}")
-    print(f"RAG vs. RAG+llama3_8b: {p_value_rag_llama3_8b:.3f}")
-    print(f"RAG vs. RAG+llama3_70b: {p_value_rag_llama3_70b:.3f}")
-    print('\n**********************************************************')
+    string_accuracy_rag_llama3_70b = f"{accuracy_rag_llama3_70b.mean():.2f} ± {accuracy_rag_llama3_70b.std():.2f} ({np.percentile(accuracy_rag_llama3_70b, 2.5):.2f}, {np.percentile(accuracy_rag_llama3_70b, 97.5):.2f})"
+    print(f"RAG (using Llama3-70B-instruct): {string_accuracy_rag_llama3_70b}")
 
 
-    # Use a t-test to compare the two systems' accuracies
-    _, p_value_gpt3 = ttest_ind(accuracy_rag_gpt4, accuracy_gpt3)
-    _, p_value_gpt4 = ttest_ind(accuracy_rag_gpt4, accuracy_gpt4)
-    _, p_value_mistral_7b = ttest_ind(accuracy_rag_gpt4, accuracy_mistral_7b)
-    _, p_value_mixtral_8x7b = ttest_ind(accuracy_rag_gpt4, accuracy_mixtral_8x7b)
-    _, p_value_llama3_8b = ttest_ind(accuracy_rag_gpt4, accuracy_llama3_8b)
-    _, p_value_llama3_70b = ttest_ind(accuracy_rag_gpt4, accuracy_llama3_70b)
+    string_accuracy_gpt3 = f"{accuracy_gpt3.mean():.2f} ± {accuracy_gpt3.std():.2f} ({np.percentile(accuracy_gpt3, 2.5):.2f}, {np.percentile(accuracy_gpt3, 97.5):.2f})"
+    print(f"\nNO-RAG: GPT-3.5-turbo: {string_accuracy_gpt3}")
 
-    _, p_value_rag_gpt3 = ttest_ind(accuracy_rag_gpt4, accuracy_rag_gpt3)
-    _, p_value_rag_mistral_7b = ttest_ind(accuracy_rag_gpt4, accuracy_rag_mistral_7b)
-    _, p_value_rag_mixtral_8x7b = ttest_ind(accuracy_rag_gpt4, accuracy_rag_mixtral_8x7b)
-    _, p_value_rag_llama3_8b = ttest_ind(accuracy_rag_gpt4, accuracy_rag_llama3_8b)
-    _, p_value_rag_llama3_70b = ttest_ind(accuracy_rag_gpt4, accuracy_rag_llama3_70b)
+    string_accuracy_gpt4 = f"{accuracy_gpt4.mean():.2f} ± {accuracy_gpt4.std():.2f} ({np.percentile(accuracy_gpt4, 2.5):.2f}, {np.percentile(accuracy_gpt4, 97.5):.2f})"
+    print(f"NO-RAG: GPT-4: {string_accuracy_gpt4}")
 
-    print('\nP-values for accuracy [RAG using GPT-4]:')
-    print(f"RAG vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
-    print(f"RAG vs. GPT-4: {p_value_gpt4:.3f}")
-    print(f"RAG vs. Mistral_7b: {p_value_mistral_7b:.3f}")
-    print(f"RAG vs. Mixtral_8x7B: {p_value_mixtral_8x7b:.3f}")
-    print(f"RAG vs. llama3_8b: {p_value_llama3_8b:.3f}")
-    print(f"RAG vs. llama3_70b: {p_value_llama3_70b:.3f}")
-    print(f"RAG vs. RAG+GPT-4: {p_value_rag_gpt3:.3f}")
-    print(f"RAG vs. RAG+Mistral_7b: {p_value_rag_mistral_7b:.3f}")
-    print(f"RAG vs. RAG+Mixtral_8x7B: {p_value_rag_mixtral_8x7b:.3f}")
-    print(f"RAG vs. RAG+llama3_8b: {p_value_rag_llama3_8b:.3f}")
-    print(f"RAG vs. RAG+llama3_70b: {p_value_rag_llama3_70b:.3f}")
-    print('\n**********************************************************')
+    string_accuracy_mistral = f"{accuracy_mistral_7b.mean():.2f} ± {accuracy_mistral_7b.std():.2f} ({np.percentile(accuracy_mistral_7b, 2.5):.2f}, {np.percentile(accuracy_mistral_7b, 97.5):.2f})"
+    print(f"NO-RAG: Mistral_7b-instruct-v0.2: {string_accuracy_mistral}")
 
+    string_accuracy_mixtral = f"{accuracy_mixtral_8x7b.mean():.2f} ± {accuracy_mixtral_8x7b.std():.2f} ({np.percentile(accuracy_mixtral_8x7b, 2.5):.2f}, {np.percentile(accuracy_mixtral_8x7b, 97.5):.2f})"
+    print(f"NO-RAG: Mixtral_8x7B-instruct-v0.1: {string_accuracy_mixtral}")
 
-    # Use a t-test to compare the two systems' accuracies
-    _, p_value_gpt3 = ttest_ind(accuracy_rag_mistral_7b, accuracy_gpt3)
-    _, p_value_gpt4 = ttest_ind(accuracy_rag_mistral_7b, accuracy_gpt4)
-    _, p_value_mistral_7b = ttest_ind(accuracy_rag_mistral_7b, accuracy_mistral_7b)
-    _, p_value_mixtral_8x7b = ttest_ind(accuracy_rag_mistral_7b, accuracy_mixtral_8x7b)
-    _, p_value_llama3_8b = ttest_ind(accuracy_rag_mistral_7b, accuracy_llama3_8b)
-    _, p_value_llama3_70b = ttest_ind(accuracy_rag_mistral_7b, accuracy_llama3_70b)
+    string_accuracy_llama3_8b = f"{accuracy_llama3_8b.mean():.2f} ± {accuracy_llama3_8b.std():.2f} ({np.percentile(accuracy_llama3_8b, 2.5):.2f}, {np.percentile(accuracy_llama3_8b, 97.5):.2f})"
+    print(f"NO-RAG: Llama3-8B: {string_accuracy_llama3_8b}")
 
-    _, p_value_rag_gpt3 = ttest_ind(accuracy_rag_mistral_7b, accuracy_rag_gpt3)
-    _, p_value_rag_gpt4 = ttest_ind(accuracy_rag_mistral_7b, accuracy_rag_gpt4)
-    _, p_value_rag_mixtral_8x7b = ttest_ind(accuracy_rag_mistral_7b, accuracy_rag_mixtral_8x7b)
-    _, p_value_rag_llama3_8b = ttest_ind(accuracy_rag_mistral_7b, accuracy_rag_llama3_8b)
-    _, p_value_rag_llama3_70b = ttest_ind(accuracy_rag_mistral_7b, accuracy_rag_llama3_70b)
+    string_accuracy_llama3_70b = f"{accuracy_llama3_70b.mean():.2f} ± {accuracy_llama3_70b.std():.2f} ({np.percentile(accuracy_llama3_70b, 2.5):.2f}, {np.percentile(accuracy_llama3_70b, 97.5):.2f})"
+    print(f"NO-RAG: Llama3-70B-instruct: {string_accuracy_llama3_70b}")
 
-    print('\nP-values for accuracy [RAG using Mistral_7b-instruct-v0.1]:')
-    print(f"RAG vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
-    print(f"RAG vs. GPT-4: {p_value_gpt4:.3f}")
-    print(f"RAG vs. Mistral_7b: {p_value_mistral_7b:.3f}")
-    print(f"RAG vs. Mixtral_8x7B: {p_value_mixtral_8x7b:.3f}")
-    print(f"RAG vs. llama3_8b: {p_value_llama3_8b:.3f}")
-    print(f"RAG vs. llama3_70b: {p_value_llama3_70b:.3f}")
-    print(f"RAG vs. RAG+GPT-3: {p_value_rag_gpt3:.3f}")
-    print(f"RAG vs. RAG+GPT-4: {p_value_rag_gpt4:.3f}")
-    print(f"RAG vs. RAG+Mixtral_8x7B: {p_value_rag_mistral_7b:.3f}")
-    print(f"RAG vs. RAG+llama3_8b: {p_value_rag_llama3_8b:.3f}")
-    print(f"RAG vs. RAG+llama3_70b: {p_value_rag_llama3_70b:.3f}")
-    print('\n**********************************************************')
+    df['Model Name'] = ['RRG+GPT-3.5-turbo', 'RRG+GPT-4', 'RRG+Mistral-7B', 'RRG+Mixtral-8x7B', 'RRG+Llama3-8B', 'RRG+Llama3-70',
+                        'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B', 'Llama3-8B', 'Llama3-70B']
+    df['Accuracy'] = [string_accuracy_rag_gpt3, string_accuracy_rag_gpt4, string_accuracy_rag_mistral, string_accuracy_rag_mixtral, string_accuracy_rag_llama3_8b, string_accuracy_rag_llama3_70b,
+                        string_accuracy_gpt3, string_accuracy_gpt4, string_accuracy_mistral, string_accuracy_mixtral, string_accuracy_llama3_8b, string_accuracy_llama3_70b]
 
+    list_arrray = [accuracy_rag_gpt3, accuracy_rag_gpt4, accuracy_rag_mistral_7b, accuracy_rag_mixtral_8x7b, accuracy_rag_llama3_8b, accuracy_rag_llama3_70b]
+    list_namearray = ['RRG+GPT-3.5-turbo', 'RRG+GPT-4', 'RRG+Mistral-7B', 'RRG+Mixtral-8x7B', 'RRG+Llama3-8B', 'RRG+Llama3-70']
 
-    # Use a t-test to compare the two systems' accuracies
-    _, p_value_gpt3 = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_gpt3)
-    _, p_value_gpt4 = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_gpt4)
-    _, p_value_mistral_7b = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_mistral_7b)
-    _, p_value_mixtral_8x7b = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_mixtral_8x7b)
-    _, p_value_llama3_8b = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_llama3_8b)
-    _, p_value_llama3_70b = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_llama3_70b)
+    for arrray, namearray in zip(list_arrray, list_namearray):
 
-    _, p_value_rag_gpt3 = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_rag_gpt3)
-    _, p_value_rag_gpt4 = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_rag_gpt4)
-    _, p_value_rag_mistral_7b = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_rag_mistral_7b)
-    _, p_value_rag_llama3_8b = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_rag_llama3_8b)
-    _, p_value_rag_llama3_70b = ttest_ind(accuracy_rag_mixtral_8x7b, accuracy_rag_llama3_70b)
+        _, p_value_gpt3 = ttest_ind(arrray, accuracy_gpt3)
+        _, p_value_gpt4 = ttest_ind(arrray, accuracy_gpt4)
+        _, p_value_mistral_7b = ttest_ind(arrray, accuracy_mistral_7b)
+        _, p_value_mixtral_8x7b = ttest_ind(arrray, accuracy_mixtral_8x7b)
+        _, p_value_llama3_8b = ttest_ind(arrray, accuracy_llama3_8b)
+        _, p_value_llama3_70b = ttest_ind(arrray, accuracy_llama3_70b)
 
-    print('\nP-values for accuracy [RAG using Mixtral_8x7B-instruct-v0.1]:')
-    print(f"RAG vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
-    print(f"RAG vs. GPT-4: {p_value_gpt4:.3f}")
-    print(f"RAG vs. Mistral_7b: {p_value_mistral_7b:.3f}")
-    print(f"RAG vs. Mixtral_8x7B: {p_value_mixtral_8x7b:.3f}")
-    print(f"RAG vs. llama3_8b: {p_value_llama3_8b:.3f}")
-    print(f"RAG vs. llama3_70b: {p_value_llama3_70b:.3f}")
-    print(f"RAG vs. RAG+GPT-3: {p_value_rag_gpt3:.3f}")
-    print(f"RAG vs. RAG+GPT-4: {p_value_rag_gpt4:.3f}")
-    print(f"RAG vs. RAG+Mistral_7b: {p_value_rag_mistral_7b:.3f}")
-    print(f"RAG vs. RAG+llama3_8b: {p_value_rag_llama3_8b:.3f}")
-    print(f"RAG vs. RAG+llama3_70b: {p_value_rag_llama3_70b:.3f}")
-    print('\n**********************************************************')
+        _, p_value_rag_gpt3 = ttest_ind(arrray, accuracy_rag_gpt3)
+        _, p_value_rag_gpt4 = ttest_ind(arrray, accuracy_rag_gpt4)
+        _, p_value_rag_mistral_7b = ttest_ind(arrray, accuracy_rag_mistral_7b)
+        _, p_value_rag_mixtral_8x7b = ttest_ind(arrray, accuracy_rag_mixtral_8x7b)
+        _, p_value_rag_llama3_8b = ttest_ind(arrray, accuracy_rag_llama3_8b)
+        _, p_value_rag_llama3_70b = ttest_ind(arrray, accuracy_rag_llama3_70b)
 
+        p_values_list = [p_value_gpt3, p_value_gpt4, p_value_mistral_7b, p_value_mixtral_8x7b, p_value_llama3_8b, p_value_llama3_70b,
+                             p_value_rag_gpt3, p_value_rag_gpt4, p_value_rag_mistral_7b, p_value_rag_mixtral_8x7b, p_value_rag_llama3_8b, p_value_rag_llama3_70b]
+        df[namearray] = p_values_list
 
-    # Use a t-test to compare the two systems' accuracies
-    _, p_value_gpt3 = ttest_ind(accuracy_rag_llama3_8b, accuracy_gpt3)
-    _, p_value_gpt4 = ttest_ind(accuracy_rag_llama3_8b, accuracy_gpt4)
-    _, p_value_mistral_7b = ttest_ind(accuracy_rag_llama3_8b, accuracy_mistral_7b)
-    _, p_value_mixtral_8x7b = ttest_ind(accuracy_rag_llama3_8b, accuracy_mixtral_8x7b)
-    _, p_value_llama3_8b = ttest_ind(accuracy_rag_llama3_8b, accuracy_llama3_8b)
-    _, p_value_llama3_70b = ttest_ind(accuracy_rag_llama3_8b, accuracy_llama3_70b)
+    # Save the updated DataFrame back to the CSV
+    df.to_csv(benchmark + '_pvalues.csv', index=False, float_format='%.3f')
 
-    _, p_value_rag_gpt3 = ttest_ind(accuracy_rag_llama3_8b, accuracy_rag_gpt3)
-    _, p_value_rag_gpt4 = ttest_ind(accuracy_rag_llama3_8b, accuracy_rag_gpt4)
-    _, p_value_rag_mistral_7b = ttest_ind(accuracy_rag_llama3_8b, accuracy_rag_mistral_7b)
-    _, p_value_rag_mixtral_8x7b = ttest_ind(accuracy_rag_llama3_8b, accuracy_rag_mixtral_8x7b)
-    _, p_value_rag_llama3_70b = ttest_ind(accuracy_rag_llama3_8b, accuracy_rag_llama3_70b)
-
-    print('\nP-values for accuracy [RAG using llama3-8B]:')
-    print(f"RAG vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
-    print(f"RAG vs. GPT-4: {p_value_gpt4:.3f}")
-    print(f"RAG vs. Mistral_7b: {p_value_mistral_7b:.3f}")
-    print(f"RAG vs. Mixtral_8x7B: {p_value_mixtral_8x7b:.3f}")
-    print(f"RAG vs. llama3_8b: {p_value_llama3_8b:.3f}")
-    print(f"RAG vs. llama3_70b: {p_value_llama3_70b:.3f}")
-    print(f"RAG vs. RAG+GPT-3: {p_value_rag_gpt3:.3f}")
-    print(f"RAG vs. RAG+GPT-4: {p_value_rag_gpt4:.3f}")
-    print(f"RAG vs. RAG+Mistral_7b: {p_value_rag_mistral_7b:.3f}")
-    print(f"RAG vs. RAG+Mixtral_8x7B: {p_value_rag_mixtral_8x7b:.3f}")
-    print(f"RAG vs. RAG+llama3_70b: {p_value_rag_llama3_70b:.3f}")
-    print('\n**********************************************************')
-
-
-    # Use a t-test to compare the two systems' accuracies
-    _, p_value_gpt3 = ttest_ind(accuracy_rag_llama3_70b, accuracy_gpt3)
-    _, p_value_gpt4 = ttest_ind(accuracy_rag_llama3_70b, accuracy_gpt4)
-    _, p_value_mistral_7b = ttest_ind(accuracy_rag_llama3_70b, accuracy_mistral_7b)
-    _, p_value_mixtral_8x7b = ttest_ind(accuracy_rag_llama3_70b, accuracy_mixtral_8x7b)
-    _, p_value_llama3_8b = ttest_ind(accuracy_rag_llama3_70b, accuracy_llama3_8b)
-    _, p_value_llama3_70b = ttest_ind(accuracy_rag_llama3_70b, accuracy_llama3_70b)
-
-    _, p_value_rag_gpt3 = ttest_ind(accuracy_rag_llama3_70b, accuracy_rag_gpt3)
-    _, p_value_rag_gpt4 = ttest_ind(accuracy_rag_llama3_70b, accuracy_rag_gpt4)
-    _, p_value_rag_mistral_7b = ttest_ind(accuracy_rag_llama3_70b, accuracy_rag_mistral_7b)
-    _, p_value_rag_mixtral_8x7b = ttest_ind(accuracy_rag_llama3_70b, accuracy_rag_mixtral_8x7b)
-    _, p_value_rag_llama3_8b = ttest_ind(accuracy_rag_llama3_70b, accuracy_rag_llama3_8b)
-
-    print('\nP-values for accuracy [RAG using llama3-70B]:')
-    print(f"RAG vs. GPT-3.5-turbo: {p_value_gpt3:.3f}")
-    print(f"RAG vs. GPT-4: {p_value_gpt4:.3f}")
-    print(f"RAG vs. Mistral_7b: {p_value_mistral_7b:.3f}")
-    print(f"RAG vs. Mixtral_8x7B: {p_value_mixtral_8x7b:.3f}")
-    print(f"RAG vs. llama3_8b: {p_value_llama3_8b:.3f}")
-    print(f"RAG vs. llama3_70b: {p_value_llama3_70b:.3f}")
-    print(f"RAG vs. RAG+GPT-3: {p_value_rag_gpt3:.3f}")
-    print(f"RAG vs. RAG+GPT-4: {p_value_rag_gpt4:.3f}")
-    print(f"RAG vs. RAG+Mistral_7b: {p_value_rag_mistral_7b:.3f}")
-    print(f"RAG vs. RAG+Mixtral_8x7B: {p_value_rag_mixtral_8x7b:.3f}")
-    print(f"RAG vs. RAG+llama3_8b: {p_value_rag_llama3_8b:.3f}")
-    print('\n**********************************************************')
-
-
-
-def per_subspecialty_evaluation_withboostrapping(benchmark):
-
-    if benchmark == 'RadioQA':
-        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
-    elif benchmark == 'RSNA':
-        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-CCA-QA.csv'
-    data_org = pd.read_csv(file_path)
-
-    subspecialties = ['Breast Imaging', 'Cardiac', 'Chest', 'Computed Tomography', 'Emergency Radiology', 'Gastrointestinal',
-                      'Genitourinary', 'Head and Neck', 'MRI', 'Molecular Imaging',
-                      'Musculoskeletal', 'Neuroradiology', 'Nuclear Medicine', 'Obstetrics/Gynecology', 'Oncologic Imaging',
-                      'Pediatric', 'Radiation Oncology', 'Ultrasound', 'Vascular Imaging']
-
-    for subspecialty in subspecialties:
-        data = data_org[data_org[subspecialty] == 1]
-
-        rag_gpt3 = data['Eval_RAG_GPT3.5-turbo'].tolist()
-        rag_gpt4 = data['Eval_RAG_GPT4'].tolist()
-        rag_mistral_7b = data['Eval_RAG_mistral-7b'].tolist()
-        rag_mixtral_8x7b = data['Eval_RAG_Mixtral8x7b'].tolist()
-        rag_llama3_8b = data['Eval_RAG_llama3-8b'].tolist()
-        rag_llama3_70b = data['Eval_RAG_llama3-70b'].tolist()
-
-        gpt3 = data['Eval_GPT-3.5'].tolist()
-        gpt4 = data['Eval_GPT-4'].tolist()
-        mistral_7b = data['Eval_mistral-7b'].tolist()
-        mixtral_8x7b = data['Eval_mixtral-8x7b'].tolist()
-        llama3_8b = data['Eval_llama3-8b'].tolist()
-        llama3_70b = data['Eval_llama3-70b'].tolist()
-
-        # Perform bootstrapping on both datasets to get accuracy distributions
-        accuracy_rag_gpt3 = bootstrap_accuracy(np.array(rag_gpt3))
-        accuracy_rag_gpt4 = bootstrap_accuracy(np.array(rag_gpt4))
-        accuracy_rag_mistral_7b = bootstrap_accuracy(np.array(rag_mistral_7b))
-        accuracy_rag_mixtral_8x7b = bootstrap_accuracy(np.array(rag_mixtral_8x7b))
-        accuracy_rag_llama3_8b = bootstrap_accuracy(np.array(rag_llama3_8b))
-        accuracy_rag_llama3_70b = bootstrap_accuracy(np.array(rag_llama3_70b))
-
-        accuracy_gpt3 = bootstrap_accuracy(np.array(gpt3))
-        accuracy_gpt4 = bootstrap_accuracy(np.array(gpt4))
-        accuracy_mistral_7b = bootstrap_accuracy(np.array(mistral_7b))
-        accuracy_mixtral_8x7b = bootstrap_accuracy(np.array(mixtral_8x7b))
-        accuracy_llama3_8b = bootstrap_accuracy(np.array(llama3_8b))
-        accuracy_llama3_70b = bootstrap_accuracy(np.array(llama3_70b))
-
-        # Output the results
-        print(f"\nSubspecialty: {subspecialty} ({len(rag_gpt3)} questions)")
-        print(f"************** RAG ***************")
-        print(f"GPT-3.5-turbo: {accuracy_rag_gpt3.mean():.2f} ± {accuracy_rag_gpt3.std():.2f} | "
-              f"GPT-4: {accuracy_rag_gpt4.mean():.2f} ± {accuracy_rag_gpt4.std():.2f} | "
-              f"Mistral-7b: {accuracy_rag_mistral_7b.mean():.2f} ± {accuracy_rag_mistral_7b.std():.2f} | "
-              f"Mixtral-8x7B: {accuracy_rag_mixtral_8x7b.mean():.2f} ± {accuracy_rag_mixtral_8x7b.std():.2f} | "
-              f"Llama3-8B: {accuracy_rag_llama3_8b.mean():.2f} ± {accuracy_rag_llama3_8b.std():.2f} | "
-              f"Llama3-70B: {accuracy_rag_llama3_70b.mean():.2f} ± {accuracy_rag_llama3_70b.std():.2f}")
-
-        print(f"************** NO-RAG ***************")
-        print(f"GPT-3.5-turbo: {accuracy_gpt3.mean():.2f} ± {accuracy_gpt3.std():.2f} | "
-              f"GPT-4: {accuracy_gpt4.mean():.2f} ± {accuracy_gpt4.std():.2f} | "
-              f"Mistral-7b: {accuracy_mistral_7b.mean():.2f} ± {accuracy_mistral_7b.std():.2f} | "
-              f"Mixtral-8x7B: {accuracy_mixtral_8x7b.mean():.2f} ± {accuracy_mixtral_8x7b.std():.2f} | "
-              f"Llama3-8B: {accuracy_llama3_8b.mean():.2f} ± {accuracy_llama3_8b.std():.2f} | "
-              f"Llama3-70B-instruct: {accuracy_llama3_70b.mean():.2f} ± {accuracy_llama3_70b.std():.2f}")
 
 
 def per_subspecialty_evaluation(benchmark):
@@ -1016,6 +825,7 @@ def per_subspecialty_evaluation(benchmark):
     elif benchmark == 'RSNA':
         file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
     data_org = pd.read_csv(file_path)
+    df = pd.DataFrame([])
 
     subspecialties = ['Breast Imaging', 'Cardiac', 'Chest', 'Computed Tomography', 'Emergency Radiology', 'Gastrointestinal',
                       'Genitourinary', 'Head and Neck', 'MRI', 'Molecular Imaging',
@@ -1075,6 +885,12 @@ def per_subspecialty_evaluation(benchmark):
               f"Llama3-8B: {accuracy_llama3_8b:.2f} | "
               f"Llama3-70B-instruct: {accuracy_llama3_70b:.2f} | "
               f"Llama3-70B-instruct: {normal_average:.2f}")
+        accuray_list = [f"{subspecialty} [n={len(rag_gpt3)}]", accuracy_rag_gpt3, accuracy_gpt3, accuracy_rag_gpt4, accuracy_gpt4, accuracy_rag_mistral_7b, accuracy_mistral_7b,
+                             accuracy_rag_mixtral_8x7b, accuracy_mixtral_8x7b, accuracy_rag_llama3_8b, accuracy_llama3_8b, accuracy_rag_llama3_70b, accuracy_llama3_70b, rag_average, normal_average]
+        df = pd.concat([df, pd.DataFrame([accuray_list])])
+
+    df.to_csv('persub_pvalues.csv', index=False, float_format='%.2f')
+
 
 
 def subspecialty_statistics():
@@ -1309,11 +1125,11 @@ if __name__ == '__main__':
 
     # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0, chunk_size=1000, chunk_overlap=250)
 
-    # evaluation_pvalues('RadioQA')
-    # evaluation_pvalues('RSNA')
-    # per_subspecialty_evaluation('RSNA')
+    per_subspecialty_evaluation('RSNA')
     # subspecialty_statistics()
-    evaluation_boxpltos()
+    # evaluation_boxpltos()
     # completeness_plots()
     # factuality_plots()
     # age_sex_statistics()
+    # evaluation_p_values_table('RSNA')
+    # evaluation_p_values_table('RadioQA')

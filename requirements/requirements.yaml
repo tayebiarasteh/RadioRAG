@@ -19,6 +19,8 @@ dependencies:
     - umap-learn
     - python-dotenv
     - langchain
+    - langchain_community
+    - langchain-openai
     - transformers
     - tornado
     - openai
@@ -35,3 +37,8 @@ dependencies:
     - pypdf
     - sentence-transformers
     - json
+    - replicate
+    - tiktoken
+    - xmltodict
+    - beautifulsoup4
+    - playwright

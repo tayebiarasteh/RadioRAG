@@ -19,7 +19,6 @@ from langchain.docstore.document import Document
 
 import requests
 from bs4 import BeautifulSoup
-import webbrowser
 import re
 import bs4
 
@@ -229,7 +228,6 @@ def main_rag_bothllms(csv_path, llm_temperature=0.1, embedding_func=OpenAIEmbedd
 
         if len(keywords) > 5:
             keywords = keywords[:5]
-        # print(keywords)
         urls = radiopaedia_url_finder(keywords=keywords)
         urls = list(set(urls))
         print(len(urls))
@@ -333,7 +331,6 @@ def main_rag_fourllms(csv_path, llm_temperature=0.1, embedding_func=OpenAIEmbedd
 
         if len(keywords) > 5:
             keywords = keywords[:5]
-        # print(keywords)
         urls = radiopaedia_url_finder(keywords=keywords)
         urls = list(set(urls))
         print(len(urls))
@@ -483,15 +480,12 @@ def radiopaedia_url_finder(keywords=['biconvex structure', ' CT']):
 
         search_url = "https://radiopaedia.org/search?scope=articles&commit=Search&q=" + search_term
 
-        # Perform the HTTP request to get the search results page
         response = requests.get(search_url)
 
-        # Parse the HTML content of the page
         soup = BeautifulSoup(response.text, 'html.parser')
 
         article_links = soup.find_all('a', class_='search-result-article', limit=5)
 
-        # Extract and print the href attribute of each link, which contains the URL
         for link in article_links:
             article_url = f"https://radiopaedia.org{link['href']}"
             output_links.append(article_url)
@@ -519,122 +513,6 @@ def vectorstore_adder(url):
 
     return new_doc
 
-
-
-def main_rag_single(question="What does malignant mean?", llm_name="gpt-3.5-turbo", llm_temperature=0,
-               embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200):
-
-    # LLM
-    llm = Replicate(
-        model="mistralai/mixtral-8x7b-instruct-v0.1:5d78bcd7a992c4b793465bcdcf551dc2ab9668d12bb7aa714557a21c1e77041c",
-        model_kwargs={"temperature": 0.1, "max_length": 512, "top_p": 1},
-    )
-    # image_output = llm(question)
-    # print(image_output)
-    # pdb.set_trace()
-
-    keywords = keyword_extractor(query=question)
-    # keywords = ['hyperintense T2', ' hypointense T1', ' arterial enhancement', ' venous washout', ' central scar']
-    # keywords = ['{contrast agent', ' percutaneous transhepatic biliary drainage', ' portal vein branches', ' contrast enhancement', ' biliary entry}']
-    # keywords = ['{densely sclerotic endplates', ' sagittal X-ray', ' spine', ' 14 year old', ' diagnosis}']
-    # keywords = ['IVC opacification', ' renal veins', ' abdominal CT', ' early contrast phase', ' mixed opacified blood', ' unopacified blood']
-    # keywords = ['{synovial mass', ' knee MRI', ' T1 hyperintense', ' T2 hyperintense', ' joint effusion}']
-    print('keywords:', keywords)
-
-    keywords = keywords[:5]
-    urls = radiopaedia_url_finder(keywords=keywords)
-
-    # urls = ['https://radiopaedia.org/articles/rugger-jersey-spine-hyperparathyroidism-1', 'https://radiopaedia.org/articles/reverse-rugger-jersey-spine']
-    print('URLs:', urls)
-
-    print("Creating the vectorstore...")
-    full_docs = []
-    for url in tqdm(urls):
-        new_doc = vectorstore_adder(url)
-        full_docs.append(new_doc)
-
-    # Split
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
-    splits = text_splitter.split_documents(full_docs)
-
-    # Embed
-    # vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
-    vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
-    print("The vectorstore created!")
-
-
-    retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
-
-    retrieved_docs = retriever.get_relevant_documents(question)
-    sources = []
-    for retrieved_doc in retrieved_docs:
-        sources.append(retrieved_doc.metadata['source'])
-    sources = list(set(sources))
-
-    #### RETRIEVAL and GENERATION ####
-    # Prompt
-    # template = """You are a helpful expert medical research assistant.
-    # Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know.
-    # Use one sentence only and keep the answer concise.:"""
-    #
-    # # Question: """
-    # template += retrieved_docs[0].page_content
-    # # template = template + '\n'+ retrieved_docs[1].page_content
-    # # template = template + '\n'+ retrieved_docs[2].page_content
-    # template += '\n\n  Question: '
-    #
-    # completion = llm(template + question)
-    # print("\nAnswer:", completion)
-    # print(f"sources: {sources}")
-    # pdb.set_trace()
-
-    # Prompt
-    template = """You are a helpful expert medical research assistant.
-    Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know.
-    Use one sentence only and keep the answer concise.:
-
-    Context: {context}
-
-    Question: {question}
-    """
-    prompt = ChatPromptTemplate.from_template(template)
-
-    # Post-processing
-    def format_docs(docs):
-        return "\n\n".join(doc.page_content for doc in docs)
-
-    # Chain
-    rag_chain = (
-            {"context": retriever | format_docs, "question": RunnablePassthrough()}
-            | prompt
-            | llm
-            | StrOutputParser()
-    )
-
-    # Question
-    completion = rag_chain.invoke(question)
-    print("\nAnswer:", completion)
-    print(f"sources: {sources}")
-
-
-
-def main_single_noRAG(question="What does malignant mean?"):
-
-    # Prompt
-    template = """You are a helpful expert medical research assistant. Answer the following question. Use one sentence only and keep the answer concise.:
-
-    Question: """
-    prompt = template + question
-
-    # LLM
-    llm = Replicate(
-        model="a16z-infra/llama7b-v2-chat:4f0a4744c7295c024a1de15e1a63c880d3da035fa1f49bfd344fe076074c8eea",
-        # model="a16z-infra/llama13b-v2-chat:df7690f1994d94e96ad9d568eac121aecf50684a0b0963b25a41cc40061269e5",
-        # model="replicate/llama70b-v2-chat:e951f18578850b652510200860fc4ea62b3b16fac280f83ff32282f87bbd2e48",
-        model_kwargs={"temperature": 0.1, "max_length": 512, "top_p": 1},
-    )
-    completion = llm(prompt)
-    print("\nAnswer:", completion)
 
 
 

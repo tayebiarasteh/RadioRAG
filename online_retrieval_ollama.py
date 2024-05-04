@@ -11,7 +11,6 @@ import os
 import pandas as pd
 from tqdm import tqdm
 import json
-from pypdf import PdfReader
 import openai
 from openai import OpenAI
 import numpy as np
@@ -20,7 +19,6 @@ from langchain.docstore.document import Document
 
 import requests
 from bs4 import BeautifulSoup
-import webbrowser
 import re
 import bs4
 from langchain_community.llms import Ollama
@@ -189,15 +187,12 @@ def radiopaedia_url_finder(keywords=['biconvex structure', ' CT']):
 
         search_url = "https://radiopaedia.org/search?scope=articles&commit=Search&q=" + search_term
 
-        # Perform the HTTP request to get the search results page
         response = requests.get(search_url)
 
-        # Parse the HTML content of the page
         soup = BeautifulSoup(response.text, 'html.parser')
 
         article_links = soup.find_all('a', class_='search-result-article', limit=5)
 
-        # Extract and print the href attribute of each link, which contains the URL
         for link in article_links:
             article_url = f"https://radiopaedia.org{link['href']}"
             output_links.append(article_url)
@@ -215,7 +210,6 @@ def vectorstore_adder(url):
         conttt = docs[0].page_content
 
     newpage_content = re.sub(r'\s*\n+\s*', '\n', docs[0].page_content).strip()
-    # replace multiple spaces with a single space in each line
     cleaned_document = re.sub(r'\s{2,}', ' ', newpage_content)
 
     new_doc = Document(
@@ -242,7 +236,6 @@ def main_rag_bothllms(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_over
 
         if len(keywords) > 5:
             keywords = keywords[:5]
-        # print(keywords)
         urls = radiopaedia_url_finder(keywords=keywords)
         urls = list(set(urls))
         print(len(urls))
@@ -396,6 +389,3 @@ def main_rag_llama3_70b(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_ov
         df.to_csv(updated_file_path, index=False)
 
     df.to_csv(updated_file_path, index=False)
-
-
-

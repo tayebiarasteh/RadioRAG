@@ -17,25 +17,21 @@ import numpy as np
 import matplotlib.pyplot as plt
 from langchain.docstore.document import Document
 from sklearn.utils import resample
-from scipy.stats import ttest_ind, ttest_rel
+from scipy.stats import ttest_ind
 
 
 import requests
 from bs4 import BeautifulSoup
 import re
 import bs4
-from operator import itemgetter
 
-from langchain import hub
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_community.document_loaders import WebBaseLoader
 from langchain_community.vectorstores import Chroma
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
-from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain.prompts import ChatPromptTemplate
-from langchain.load import dumps, loads
 
 
 
@@ -78,59 +74,6 @@ def radiopaedia_url_finder(keywords=['biconvex structure', ' CT']):
 
 
 
-
-def simplified_online_rag(question="What does malignant mean?", llm_name="gpt-3.5-turbo", llm_temperature=0,
-               embedding_func=OpenAIEmbeddings(), chunk_size=1000, chunk_overlap=200):
-    loader = WebBaseLoader(
-        web_paths=("https://radiopaedia.org/articles/pneumonia-summary?lang=us",),
-    )
-
-    docs = loader.load()
-
-    newpage_content = re.sub(r'\s*\n+\s*', '\n', docs[0].page_content).strip()
-
-    # replace multiple spaces with a single space in each line
-    cleaned_document = re.sub(r'\s{2,}', ' ', newpage_content)
-
-    new_doc = Document(
-        page_content=cleaned_document,
-        metadata={
-            "source": "temp",
-            "page": 1})
-
-    # Split
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
-    splits = text_splitter.split_documents([new_doc, new_doc])
-    pdb.set_trace()
-
-    vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
-
-    retriever = vectorstore.as_retriever()
-
-    #### RETRIEVAL and GENERATION ####
-
-    # Prompt
-    prompt = hub.pull("rlm/rag-prompt")
-
-    # LLM
-    llm = ChatOpenAI(model_name=llm_name, temperature=llm_temperature)
-
-    # Post-processing
-    def format_docs(docs):
-        return "\n\n".join(doc.page_content for doc in docs)
-
-    # Chain
-    rag_chain = (
-            {"context": retriever | format_docs, "question": RunnablePassthrough()}
-            | prompt
-            | llm
-            | StrOutputParser()
-    )
-
-    completion = rag_chain.invoke(question)
-    print(completion)
-
-
 def keyword_extractor(query):
     messages = [
         {
@@ -159,24 +102,6 @@ def keyword_extractor(query):
     return keywords
 
 
-def question_summarizer(query):
-    messages = [
-        {
-            "role": "system",
-            "content": "You are a helpful expert medical research assistant. Summarize the given question without losing any important content into a shorter question."
-                       "Question = {question}"
-        },
-        {"role": "user", "content": query}
-    ]
-
-    response = openai_client.chat.completions.create(
-        model="gpt-3.5-turbo",
-        messages=messages,
-        temperature=0
-    )
-    content = response.choices[0].message.content
-    return content
-
 
 def vectorstore_adder(url):
 
@@ -187,7 +112,6 @@ def vectorstore_adder(url):
         conttt = docs[0].page_content
 
     newpage_content = re.sub(r'\s*\n+\s*', '\n', docs[0].page_content).strip()
-    # replace multiple spaces with a single space in each line
     cleaned_document = re.sub(r'\s{2,}', ' ', newpage_content)
 
     new_doc = Document(
@@ -346,7 +270,6 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
         # Question
         completion = rag_chain.invoke(question)
         print("\nAnswer:", completion)
-        # print(f"sources: {sources}")
 
         row_to_update = df[df['Q-Num'] == q_nums[idx]].index
         if llm_name == 'gpt-3.5-turbo':
@@ -363,130 +286,12 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
     df.to_csv(updated_file_path, index=False)
 
 
-def main_rag_single_fusion(question="What does malignant mean?", llm_name="gpt-3.5-turbo", llm_temperature=0,
-                           embedding_func=OpenAIEmbeddings(), chunk_size=1000, chunk_overlap=200):
-    keywords = keyword_extractor(query=question)
-    print('keywords:', keywords)
-
-    keywords = keywords[:5]
-    urls = radiopaedia_url_finder(keywords=keywords)
-
-    print('URLs:', urls)
-
-    print("Creating the vectorstore...")
-    full_docs = []
-    for url in tqdm(urls):
-        new_doc = vectorstore_adder(url)
-        full_docs.append(new_doc)
-
-    # Split
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
-    splits = text_splitter.split_documents(full_docs)
-
-    # Embed
-    vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
-    print("The vectorstore created!")
 
 
-    retriever = vectorstore.as_retriever(search_kwargs={"k": 20})
-
-    # RAG-Fusion
-    template = """You are an AI language model assistant. Your task is to generate five
-    different versions of the given user question to retrieve relevant documents from a vector
-    database. By generating multiple perspectives on the user question, your goal is to help
-    the user overcome some of the limitations of the distance-based similarity search.
-    Provide these alternative questions separated by newlines. Original question: {question}"""
-    prompt_rag_fusion = ChatPromptTemplate.from_template(template)
-
-    generate_queries = (
-            prompt_rag_fusion
-            | ChatOpenAI(model_name=llm_name, temperature=llm_temperature)
-            | StrOutputParser()
-            | (lambda x: x.split("\n"))
-    )
-
-    retrieval_chain_rag_fusion = generate_queries | retriever.map() | reciprocal_rank_fusion
-    retrieved_docs = retrieval_chain_rag_fusion.invoke({"question": question})
-
-    sources = []
-    for retrieved_doc in retrieved_docs:
-        # sources.append(retrieved_doc.metadata['source'])
-        sources.append(retrieved_doc[0].metadata['source'])
-    sources = list(set(sources))
-
-    #### RETRIEVAL and GENERATION ####
-
-    # Prompt
-    template = """You are a helpful expert medical research assistant.
-    Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know. 
-    Use one sentence only and keep the answer concise.:
-
-    Context: {context}
-
-    Question: {question}
-    """
-    prompt = ChatPromptTemplate.from_template(template)
-
-    # LLM
-    llm = ChatOpenAI(model_name=llm_name, temperature=llm_temperature)
-
-    # Post-processing
-    def format_docs(docs):
-        return "\n\n".join(doc.page_content for doc in docs)
-
-    # Fusion
-    rag_chain = (
-            {"context": retrieval_chain_rag_fusion, "question": itemgetter("question")}
-            | prompt
-            | llm
-            | StrOutputParser()
-    )
-
-    # Question
-    completion = rag_chain.invoke({"question": question})
-    print("\nAnswer:", completion)
-    print(f"sources: {sources}")
-
-
-def reciprocal_rank_fusion(results: list[list], k=60):
-    """ Reciprocal_rank_fusion that takes multiple lists of ranked documents
-        and an optional parameter k used in the RRF formula """
-
-    # Initialize a dictionary to hold fused scores for each unique document
-    fused_scores = {}
-
-    # Iterate through each list of ranked documents
-    for docs in results:
-        # Iterate through each document in the list, with its rank (position in the list)
-        for rank, doc in enumerate(docs):
-            # Convert the document to a string format to use as a key (assumes documents can be serialized to JSON)
-            doc_str = dumps(doc)
-            # If the document is not yet in the fused_scores dictionary, add it with an initial score of 0
-            if doc_str not in fused_scores:
-                fused_scores[doc_str] = 0
-            # Retrieve the current score of the document, if any
-            previous_score = fused_scores[doc_str]
-            # Update the score of the document using the RRF formula: 1 / (rank + k)
-            fused_scores[doc_str] += 1 / (rank + k)
-
-    # Sort the documents based on their fused scores in descending order to get the final reranked results
-    reranked_results = [
-        (loads(doc), score)
-        for doc, score in sorted(fused_scores.items(), key=lambda x: x[1], reverse=True)
-    ]
-
-    # Return the reranked results as a list of tuples, each containing the document and its fused score
-    return reranked_results
-
-
-
-# Function to bootstrap accuracy and calculate its distribution
 def bootstrap_accuracy(data, n_iterations=10000):
     accuracies = []
     for _ in range(n_iterations):
-        # Sample with replacement
         sample = resample(data)
-        # Calculate accuracy (proportion of 1s)
         accuracy = sample.mean()
         accuracies.append(accuracy)
     return np.array(accuracies)
@@ -610,7 +415,6 @@ def evaluation_p_values_table(benchmark='RSNA'):
                                 100*(accuracy_rag_llama3_70b.mean() - accuracy_llama3_70b.mean())/accuracy_llama3_70b.mean(),
                         0,0,0,0,0,0]
 
-    # Save the updated DataFrame back to the CSV
     df.to_csv('pvalues_' + benchmark + '.csv', index=False, float_format='%.3f')
 
 
@@ -706,7 +510,6 @@ def subspecialty_statistics():
         count = data_org[subspecialty].sum()
         count = int(count)
 
-        # Output the results
         print(f"{subspecialty}: {count} ({(count/total_len)*100:.0f}%)")
 
 
@@ -772,7 +575,6 @@ def evaluation_boxpltos():
 
 
 
-    # Combine all the accuracies into a list of arrays for easier plotting
     data_to_plot = [accuracy_rag_gpt3, accuracy_rag_gpt4, accuracy_rag_mistral_7b, accuracy_rag_mixtral_8x7b, accuracy_rag_llama3_8b, accuracy_rag_llama3_70b,
                     accuracy_gpt3, accuracy_gpt4, accuracy_mistral_7b, accuracy_mixtral_8x7b, accuracy_llama3_8b, accuracy_llama3_70b]
 
@@ -782,7 +584,6 @@ def evaluation_boxpltos():
     # Create a figure instance
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(16, 16))
 
-    # Function to configure each subplot
     def configure_plot(ax, title, data_to_plo):
         bp = ax.boxplot(data_to_plo, patch_artist=True, notch=True, vert=1, widths=0.7, showmeans=True, meanline=False,
                         meanprops={"marker": "x", "markerfacecolor": "black", "markeredgecolor": "black",
@@ -809,16 +610,15 @@ def evaluation_boxpltos():
         ax.set_xticklabels(['RRG+\nGPT-3.5-turbo', 'RRG+\nGPT-4', 'RRG+\nMistral-7B',
                             'RRG+\nMixtral-8x7B', 'RRG+\nLlama3-8B', 'RRG+\nLlama3-70B',
                             'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B', 'Llama3-8B', 'Llama3-70B'],
-                           fontsize=12)  # Adjusted for 8 models
+                           fontsize=12)
 
         ax.set_yticklabels(np.around(np.linspace(ax.get_yticks()[0], ax.get_yticks()[-1], len(ax.get_yticks())), 2),
-                           fontsize=12)  # Increased font size for y-tick labels
+                           fontsize=12)
 
     # Configure both subplots
     configure_plot(ax1, 'A RSNA-2-RRGQA Benchmark', data_to_plot)
     configure_plot(ax2, 'B RadioQA Benchmark', data_to_plot_RSNA)
 
-    # Adjust the space between subplots
     plt.subplots_adjust(hspace=0.3, top=0.95)
 
     plt.show()
@@ -879,15 +679,12 @@ def completeness_plots():
 
         ax.set_yticklabels(np.linspace(ax.get_yticks()[0], ax.get_yticks()[-1], len(ax.get_yticks())).astype(int), fontsize=12)
 
-        # Add percentage labels above bars
         for i in ax.patches:
             ax.text(i.get_x() + i.get_width() / 2, i.get_height() + 1, f'{i.get_height()}%', ha='center', va='bottom',
                     fontsize=14)
 
-    # Adjust the space between subplots
     plt.subplots_adjust(hspace=0.3, top=0.95)
 
-    # Show the plot
     plt.show()
 
 
@@ -927,10 +724,8 @@ def factuality_plots():
                                       'Comp_mistral-7b', 'Comp_mixtral-8x7b', 'Comp_llama3-8b', 'Comp_llama3-70b']).mean() * 100
     method_percentages_RadioQA = method_means_RadioQA.round(0).astype(int)
 
-    # Set up the figure and subplots
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(16, 16))
 
-    # Define colors for the bars and titles
     colors = ['blue'] * 6
     titles = ['A RSNA-2-RRGQA Benchmark', 'B RadioQA Benchmark']
 
@@ -941,21 +736,18 @@ def factuality_plots():
         ax.set_xlabel('Model', fontsize=18)
         ax.set_ylabel('Factuality [%]', fontsize=18)
         ax.set_ylim(0, 100)
-        ax.grid(False)  # Remove grid lines
+        ax.grid(False)
         ax.set_xticklabels(['RRG+\nGPT-3.5-turbo', 'RRG+\nGPT-4', 'RRG+\nMistral-7B',
                             'RRG+\nMixtral-8x7B', 'RRG+\nLlama3-8B', 'RRG+\nLlama3-70B'],
                            fontsize=14, rotation=0, ha="center")
         ax.set_yticklabels(np.linspace(ax.get_yticks()[0], ax.get_yticks()[-1], len(ax.get_yticks())).astype(int), fontsize=14)
 
-        # Add percentage labels above bars
         for i in ax.patches:
             ax.text(i.get_x() + i.get_width() / 2, i.get_height() + 1, f'{i.get_height()}%', ha='center', va='bottom',
                     fontsize=16)
 
-    # Adjust the space between subplots
     plt.subplots_adjust(hspace=0.3, top=0.95)
 
-    # Show the plot
     plt.show()
 
 
@@ -965,13 +757,11 @@ def age_sex_statistics():
 
     data = pd.read_csv(file_path)
 
-    # Calculating age statistics
     median_age = data['age'].median()
     mean_age = data['age'].mean()
     std_dev_age = data['age'].std()
     age_range = (data['age'].min(), data['age'].max())
 
-    # Counting total rows, and gender distribution
     total_rows = data.shape[0]
     total_female = data[data['gender'] == 'F'].shape[0]
     percentage_female = (total_female / total_rows) * 100

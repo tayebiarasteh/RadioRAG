@@ -51,15 +51,15 @@ import warnings
 warnings.filterwarnings('ignore')
 
 
-openai.api_key = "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"
-os.environ["OPENAI_API_KEY"] = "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"
-os.environ["REPLICATE_API_TOKEN"] = "r8_UXTHJtDYvIwxSNE7wMeHq1Udi3B9U9H0A3FDu"
+openai.api_key = "YOUR_KEY"
+os.environ["OPENAI_API_KEY"] = "YOUR_KEY"
+os.environ["REPLICATE_API_TOKEN"] = "YOUR_KEY"
 openai_client = OpenAI()
 
 
 os.environ['LANGCHAIN_TRACING_V2'] = 'true'
 os.environ['LANGCHAIN_ENDPOINT'] = 'https://api.smith.langchain.com'
-os.environ['LANGCHAIN_API_KEY'] = 'ls__67e22d5891b34869bbe97e85d09ee34a'
+os.environ['LANGCHAIN_API_KEY'] = 'YOUR_KEY'
 
 
 

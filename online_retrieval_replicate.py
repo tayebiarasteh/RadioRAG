@@ -11,15 +11,10 @@ import os
 import pandas as pd
 from tqdm import tqdm
 import json
-from pypdf import PdfReader
 import openai
 from openai import OpenAI
 import numpy as np
-import matplotlib.pyplot as plt
 from langchain.docstore.document import Document
-from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
-from sklearn.utils import resample
-from scipy.stats import ttest_ind
 
 
 import requests
@@ -27,11 +22,7 @@ from bs4 import BeautifulSoup
 import webbrowser
 import re
 import bs4
-from operator import itemgetter
-from langchain.llms import HuggingFacePipeline
-from transformers import AutoModelForCausalLM, AutoTokenizer, GenerationConfig, pipeline
 
-from langchain import hub
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_community.document_loaders import WebBaseLoader
 from langchain_community.vectorstores import Chroma
@@ -40,9 +31,7 @@ from langchain_core.runnables import RunnablePassthrough
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain.prompts import ChatPromptTemplate
-from langchain.load import dumps, loads
 from langchain_community.llms import Replicate
-from langchain.chains import RetrievalQA
 from langchain_community.llms import Ollama
 
 
@@ -63,7 +52,7 @@ os.environ['LANGCHAIN_API_KEY'] = 'YOUR_KEY'
 
 
 
-def main_rag(csv_path, llm_temperature=0, llm_name="mistral-7b", embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1):
+def main_rag(csv_path, llm_temperature=0, llm_name="mistral-7b", embedding_func=OpenAIEmbeddings(), chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1):
 
     # LLM
     if llm_name == 'mistral-7b':
@@ -84,7 +73,6 @@ def main_rag(csv_path, llm_temperature=0, llm_name="mistral-7b", embedding_func=
     )
 
     df = pd.read_csv(csv_path)
-    # updated_file_path = 'output_' + csv_path
     updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
@@ -111,11 +99,7 @@ def main_rag(csv_path, llm_temperature=0, llm_name="mistral-7b", embedding_func=
         splits = text_splitter.split_documents(full_docs)
         print(len(splits))
 
-        # print("\nCreating the vectorstore...")
-        # Embed
         vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
-        # vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
-        # print("The vectorstore created!")
 
         retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
 
@@ -180,7 +164,6 @@ def main_rag(csv_path, llm_temperature=0, llm_name="mistral-7b", embedding_func=
 def main_noRAG(csv_path, llm_name="mistral-7b", llm_temperature=0.0, max_length=512, top_p=1):
 
     df = pd.read_csv(csv_path)
-    # updated_file_path = 'output_' + csv_path
     updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
@@ -201,7 +184,6 @@ def main_noRAG(csv_path, llm_name="mistral-7b", llm_temperature=0.0, max_length=
         model_name = "replicate/llama70b-v2-chat:e951f18578850b652510200860fc4ea62b3b16fac280f83ff32282f87bbd2e48"
     if llm_name == 'llama3-8b':
         model_name = "meta/meta-llama-3-8b-instruct:5a6809ca6288247d06daf6365557e5e429063f32a21146b2a807c682652136b8"
-        # model_name = "meta/meta-llama-3-8b:9a9e68fc8695f5847ce944a5cecf9967fd7c64d0fb8c8af1d5bdcc71f03c5e47"
     if llm_name == 'llama3-70b':
         model_name = "meta/meta-llama-3-70b-instruct:fbfb20b472b2f3bdd101412a9f70a0ed4fc0ced78a77ff00970ee7a2383c575d"
 
@@ -233,10 +215,9 @@ def main_noRAG(csv_path, llm_name="mistral-7b", llm_temperature=0.0, max_length=
 
 
 
-def main_rag_bothllms(csv_path, llm_temperature=0.1, embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1):
+def main_rag_bothllms(csv_path, llm_temperature=0.1, embedding_func=OpenAIEmbeddings(), chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1):
 
     df = pd.read_csv(csv_path)
-    # updated_file_path = 'output_' + csv_path
     updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
@@ -264,7 +245,6 @@ def main_rag_bothllms(csv_path, llm_temperature=0.1, embedding_func=HuggingFaceE
         print(len(splits))
 
         vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
-        # vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
 
         retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
 
@@ -339,10 +319,9 @@ def main_rag_bothllms(csv_path, llm_temperature=0.1, embedding_func=HuggingFaceE
 
 
 
-def main_rag_fourllms(csv_path, llm_temperature=0.1, embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1):
+def main_rag_fourllms(csv_path, llm_temperature=0.1, embedding_func=OpenAIEmbeddings(), chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1):
 
     df = pd.read_csv(csv_path)
-    # updated_file_path = 'output_' + csv_path
     updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
@@ -370,7 +349,6 @@ def main_rag_fourllms(csv_path, llm_temperature=0.1, embedding_func=HuggingFaceE
         print(len(splits))
 
         vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
-        # vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
 
         retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
 
@@ -517,37 +495,6 @@ def radiopaedia_url_finder(keywords=['biconvex structure', ' CT']):
         for link in article_links:
             article_url = f"https://radiopaedia.org{link['href']}"
             output_links.append(article_url)
-            # temp_response = requests.get(article_url)
-            # temp_soup = BeautifulSoup(temp_response.text, 'html.parser')
-            # templinks = temp_soup.find_all(class_='incoming-links expandable', limit=5)
-            # try:
-            #     templinks = templinks[0].find_all('a', limit=3)
-            #     for templink in templinks:
-            #         temparticle_url = f"https://radiopaedia.org{templink['href']}"
-            #         output_links.append(temparticle_url)
-            # except:
-            #     continue
-
-
-
-    # for search_term in keywords:
-    #     search_term = search_term.replace(" ", "+")
-    #
-    #     search_url = "https://radiopaedia.org/search?scope=case&commit=Search&q=" + search_term
-    #
-    #     # Perform the HTTP request to get the search results page
-    #     response = requests.get(search_url)
-    #
-    #     # Parse the HTML content of the page
-    #     soup = BeautifulSoup(response.text, 'html.parser')
-    #
-    #     article_links = soup.find_all('a', class_='search-result-article', limit=5)
-    #
-    #     # Extract and print the href attribute of each link, which contains the URL
-    #     for link in article_links:
-    #         article_url = f"https://radiopaedia.org{link['href']}"
-    #         output_links.append(article_url)
-
 
     return output_links
 
@@ -561,17 +508,7 @@ def vectorstore_adder(url):
         docs = loader.load()
         conttt = docs[0].page_content
 
-    # cleaned_document = ''
-    # while cleaned_document == '':
-    #     response = requests.get(url)
-    #     soup = BeautifulSoup(response.text, 'html.parser')
-    #     docs = soup.find_all('div', class_='body user-generated-content')
-    #     # cleaned_document = ' '.join([element.get_text(strip=True) for element in docs])
-    #     extracted_texts = [element.get_text() for element in docs]
-    #     cleaned_document = '\n'.join([text.strip() for text in extracted_texts])
-
     newpage_content = re.sub(r'\s*\n+\s*', '\n', docs[0].page_content).strip()
-    # replace multiple spaces with a single space in each line
     cleaned_document = re.sub(r'\s{2,}', ' ', newpage_content)
 
     new_doc = Document(
@@ -701,27 +638,3 @@ def main_single_noRAG(question="What does malignant mean?"):
 
 
 
-
-
-
-
-if __name__ == '__main__':
-    question = 'I see a lesion in an MRI of the liver that is slightly hyperintense on T2 and hypointense on T1 relative to the surrounding liver parenchyma. The lesion shows heterogenous arterial enhancement and a washout in the venous phase. The lesion shows a central scar on T2w imaging. What is the most likely diagnosis?'
-
-    # llm_name="mistral-7b"
-    # llm_name="mixtral-8x7b"
-
-    csv_path = 'RSNA-CCA-QA_temp.csv'
-    # csv_path = 'RSNA-CCA-QA.csv'
-    # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, chunk_size=1000, chunk_overlap=200, max_length=512, top_p=1)
-    # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, max_length=512, top_p=1)
-
-
-    llm_name="mistral-7b"
-    main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, max_length=512, top_p=1)
-    llm_name="mixtral-8x7b"
-    main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.1, max_length=512, top_p=1)
-    main_rag_fourllms(csv_path=csv_path, llm_temperature=0.1, max_length=512, top_p=1)
-
-
-    # main_rag_bothllms(csv_path=csv_path, llm_temperature=0.1, max_length=512, top_p=1)

@@ -16,7 +16,6 @@ import openai
 from openai import OpenAI
 import numpy as np
 from langchain.docstore.document import Document
-from sklearn.utils import resample
 
 
 import requests
@@ -24,23 +23,16 @@ from bs4 import BeautifulSoup
 import webbrowser
 import re
 import bs4
-from operator import itemgetter
-from langchain.llms import HuggingFacePipeline
-from transformers import AutoModelForCausalLM, AutoTokenizer, GenerationConfig, pipeline
 from langchain_community.llms import Ollama
 
 
-from langchain import hub
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_community.document_loaders import WebBaseLoader
 from langchain_community.vectorstores import Chroma
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
-from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain.prompts import ChatPromptTemplate
-from langchain.load import dumps, loads
-from langchain.chains import RetrievalQA
 
 
 
@@ -71,7 +63,6 @@ def main_rag(csv_path, llm_temperature=0, llm_name="llama3-8b", chunk_size=1000,
 
 
     df = pd.read_csv(csv_path)
-    # updated_file_path = 'output_' + csv_path
     updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
@@ -98,10 +89,7 @@ def main_rag(csv_path, llm_temperature=0, llm_name="llama3-8b", chunk_size=1000,
         splits = text_splitter.split_documents(full_docs)
         print(len(splits))
 
-        # print("\nCreating the vectorstore...")
-        # Embed
         vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
-        # print("The vectorstore created!")
 
         retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
 
@@ -158,7 +146,6 @@ def main_rag(csv_path, llm_temperature=0, llm_name="llama3-8b", chunk_size=1000,
 def main_noRAG(csv_path, llm_name="llama3-8b", llm_temperature=0.0, top_p=1):
 
     df = pd.read_csv(csv_path)
-    # updated_file_path = 'output_' + csv_path
     updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
@@ -214,37 +201,6 @@ def radiopaedia_url_finder(keywords=['biconvex structure', ' CT']):
         for link in article_links:
             article_url = f"https://radiopaedia.org{link['href']}"
             output_links.append(article_url)
-            # temp_response = requests.get(article_url)
-            # temp_soup = BeautifulSoup(temp_response.text, 'html.parser')
-            # templinks = temp_soup.find_all(class_='incoming-links expandable', limit=5)
-            # try:
-            #     templinks = templinks[0].find_all('a', limit=3)
-            #     for templink in templinks:
-            #         temparticle_url = f"https://radiopaedia.org{templink['href']}"
-            #         output_links.append(temparticle_url)
-            # except:
-            #     continue
-
-
-
-    # for search_term in keywords:
-    #     search_term = search_term.replace(" ", "+")
-    #
-    #     search_url = "https://radiopaedia.org/search?scope=case&commit=Search&q=" + search_term
-    #
-    #     # Perform the HTTP request to get the search results page
-    #     response = requests.get(search_url)
-    #
-    #     # Parse the HTML content of the page
-    #     soup = BeautifulSoup(response.text, 'html.parser')
-    #
-    #     article_links = soup.find_all('a', class_='search-result-article', limit=5)
-    #
-    #     # Extract and print the href attribute of each link, which contains the URL
-    #     for link in article_links:
-    #         article_url = f"https://radiopaedia.org{link['href']}"
-    #         output_links.append(article_url)
-
 
     return output_links
 
@@ -257,15 +213,6 @@ def vectorstore_adder(url):
         loader = WebBaseLoader(web_paths=(url,),bs_kwargs=dict(parse_only=bs4.SoupStrainer(class_=("body user-generated-content"))),)
         docs = loader.load()
         conttt = docs[0].page_content
-
-    # cleaned_document = ''
-    # while cleaned_document == '':
-    #     response = requests.get(url)
-    #     soup = BeautifulSoup(response.text, 'html.parser')
-    #     docs = soup.find_all('div', class_='body user-generated-content')
-    #     # cleaned_document = ' '.join([element.get_text(strip=True) for element in docs])
-    #     extracted_texts = [element.get_text() for element in docs]
-    #     cleaned_document = '\n'.join([text.strip() for text in extracted_texts])
 
     newpage_content = re.sub(r'\s*\n+\s*', '\n', docs[0].page_content).strip()
     # replace multiple spaces with a single space in each line
@@ -284,7 +231,6 @@ def vectorstore_adder(url):
 def main_rag_bothllms(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_overlap=200, top_p=1):
 
     df = pd.read_csv(csv_path)
-    # updated_file_path = 'output_' + csv_path
     updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
@@ -383,7 +329,6 @@ def main_rag_bothllms(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_over
 def main_rag_llama3_70b(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_overlap=200, top_p=1):
 
     df = pd.read_csv(csv_path)
-    # updated_file_path = 'output_' + csv_path
     updated_file_path = csv_path
     questions = df['Question'].tolist()
     q_nums = df['Q-Num'].tolist()
@@ -454,23 +399,3 @@ def main_rag_llama3_70b(csv_path, llm_temperature=0.1, chunk_size=1000, chunk_ov
 
 
 
-
-
-if __name__ == '__main__':
-
-    # csv_path = 'RadioQA.csv'
-    # csv_path = 'RSNA-CCA-QA.csv'
-    # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, chunk_size=1000, chunk_overlap=200, top_p=1)
-    # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, top_p=1)
-
-
-    # main_rag_bothllms(csv_path=csv_path, llm_temperature=0.0, top_p=1)
-
-    csv_path = 'RSNA-CCA-QA_temp.csv'
-    # llm_name="llama3-8b"
-    # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, top_p=1)
-    # llm_name="llama3-70b"
-    # main_noRAG(csv_path=csv_path, llm_name=llm_name, llm_temperature=0.0, top_p=1)
-
-    # csv_path = 'RSNA-CCA-QA_Mahshad_v4.csv'
-    main_rag_llama3_70b(csv_path=csv_path, llm_temperature=0.0, top_p=1)

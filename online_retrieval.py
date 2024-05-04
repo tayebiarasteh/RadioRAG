@@ -11,20 +11,17 @@ import os
 import pandas as pd
 from tqdm import tqdm
 import json
-from pypdf import PdfReader
 import openai
 from openai import OpenAI
 import numpy as np
 import matplotlib.pyplot as plt
 from langchain.docstore.document import Document
-from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
 from sklearn.utils import resample
 from scipy.stats import ttest_ind, ttest_rel
 
 
 import requests
 from bs4 import BeautifulSoup
-import webbrowser
 import re
 import bs4
 from operator import itemgetter
@@ -76,37 +73,6 @@ def radiopaedia_url_finder(keywords=['biconvex structure', ' CT']):
         for link in article_links:
             article_url = f"https://radiopaedia.org{link['href']}"
             output_links.append(article_url)
-            # temp_response = requests.get(article_url)
-            # temp_soup = BeautifulSoup(temp_response.text, 'html.parser')
-            # templinks = temp_soup.find_all(class_='incoming-links expandable', limit=5)
-            # try:
-            #     templinks = templinks[0].find_all('a', limit=3)
-            #     for templink in templinks:
-            #         temparticle_url = f"https://radiopaedia.org{templink['href']}"
-            #         output_links.append(temparticle_url)
-            # except:
-            #     continue
-
-
-
-    # for search_term in keywords:
-    #     search_term = search_term.replace(" ", "+")
-    #
-    #     search_url = "https://radiopaedia.org/search?scope=case&commit=Search&q=" + search_term
-    #
-    #     # Perform the HTTP request to get the search results page
-    #     response = requests.get(search_url)
-    #
-    #     # Parse the HTML content of the page
-    #     soup = BeautifulSoup(response.text, 'html.parser')
-    #
-    #     article_links = soup.find_all('a', class_='search-result-article', limit=5)
-    #
-    #     # Extract and print the href attribute of each link, which contains the URL
-    #     for link in article_links:
-    #         article_url = f"https://radiopaedia.org{link['href']}"
-    #         output_links.append(article_url)
-
 
     return output_links
 
@@ -114,14 +80,9 @@ def radiopaedia_url_finder(keywords=['biconvex structure', ' CT']):
 
 
 def simplified_online_rag(question="What does malignant mean?", llm_name="gpt-3.5-turbo", llm_temperature=0,
-               embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200):
+               embedding_func=OpenAIEmbeddings(), chunk_size=1000, chunk_overlap=200):
     loader = WebBaseLoader(
         web_paths=("https://radiopaedia.org/articles/pneumonia-summary?lang=us",),
-        # bs_kwargs=dict(
-        #     parse_only=bs4.SoupStrainer(
-        #         class_=("post-content", "post-title", "post-header")
-        #     )
-        # ),
     )
 
     docs = loader.load()
@@ -142,8 +103,6 @@ def simplified_online_rag(question="What does malignant mean?", llm_name="gpt-3.
     splits = text_splitter.split_documents([new_doc, new_doc])
     pdb.set_trace()
 
-    # Embed
-    # vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
     vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
 
     retriever = vectorstore.as_retriever()
@@ -168,9 +127,6 @@ def simplified_online_rag(question="What does malignant mean?", llm_name="gpt-3.
             | StrOutputParser()
     )
 
-    pdb.set_trace()
-    # Question
-    # rag_chain.invoke("What is Task Decomposition?")
     completion = rag_chain.invoke(question)
     print(completion)
 
@@ -193,7 +149,6 @@ def keyword_extractor(query):
     ]
 
     response = openai_client.chat.completions.create(
-        # model="gpt-4",
         model="gpt-3.5-turbo",
         messages=messages,
         temperature=0
@@ -231,15 +186,6 @@ def vectorstore_adder(url):
         docs = loader.load()
         conttt = docs[0].page_content
 
-    # cleaned_document = ''
-    # while cleaned_document == '':
-    #     response = requests.get(url)
-    #     soup = BeautifulSoup(response.text, 'html.parser')
-    #     docs = soup.find_all('div', class_='body user-generated-content')
-    #     # cleaned_document = ' '.join([element.get_text(strip=True) for element in docs])
-    #     extracted_texts = [element.get_text() for element in docs]
-    #     cleaned_document = '\n'.join([text.strip() for text in extracted_texts])
-
     newpage_content = re.sub(r'\s*\n+\s*', '\n', docs[0].page_content).strip()
     # replace multiple spaces with a single space in each line
     cleaned_document = re.sub(r'\s{2,}', ' ', newpage_content)
@@ -255,20 +201,14 @@ def vectorstore_adder(url):
 
 
 def main_rag_single(question="What does malignant mean?", llm_name="gpt-3.5-turbo", llm_temperature=0,
-               embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200):
+               embedding_func=OpenAIEmbeddings(), chunk_size=1000, chunk_overlap=200):
 
     keywords = keyword_extractor(query=question)
-    # keywords = ['hyperintense T2', ' hypointense T1', ' arterial enhancement', ' venous washout', ' central scar']
-    # keywords = ['{contrast agent', ' percutaneous transhepatic biliary drainage', ' portal vein branches', ' contrast enhancement', ' biliary entry}']
-    # keywords = ['{densely sclerotic endplates', ' sagittal X-ray', ' spine', ' 14 year old', ' diagnosis}']
-    # keywords = ['IVC opacification', ' renal veins', ' abdominal CT', ' early contrast phase', ' mixed opacified blood', ' unopacified blood']
-    # keywords = ['{synovial mass', ' knee MRI', ' T1 hyperintense', ' T2 hyperintense', ' joint effusion}']
     print('keywords:', keywords)
 
     keywords = keywords[:5]
     urls = radiopaedia_url_finder(keywords=keywords)
 
-    # urls = ['https://radiopaedia.org/articles/rugger-jersey-spine-hyperparathyroidism-1', 'https://radiopaedia.org/articles/reverse-rugger-jersey-spine']
     print('URLs:', urls)
 
     print("Creating the vectorstore...")
@@ -283,7 +223,6 @@ def main_rag_single(question="What does malignant mean?", llm_name="gpt-3.5-turb
 
     # Embed
     vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
-    # vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
     print("The vectorstore created!")
 
 
@@ -331,7 +270,7 @@ def main_rag_single(question="What does malignant mean?", llm_name="gpt-3.5-turb
 
 
 def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
-               embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200):
+               embedding_func=OpenAIEmbeddings(), chunk_size=1000, chunk_overlap=200):
 
     df = pd.read_csv(csv_path)
     # updated_file_path = 'output_' + csv_path
@@ -340,12 +279,6 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
     q_nums = df['Q-Num'].tolist()
 
     for idx, question in enumerate(tqdm(questions)):
-
-        # working_df = df[df['Q-Num'] == q_nums[idx]]
-        # keywords_str = working_df['Keywords_GPT-3.5-turbo'].values[0]
-        # keywords = eval(keywords_str)
-
-        # keywords = keyword_extractor(query=question)
 
         if llm_name == 'gpt-3.5-turbo':
             keywords = keyword_extractor(query=question)
@@ -371,11 +304,7 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
         splits = text_splitter.split_documents(full_docs)
         print(len(splits))
 
-        # print("\nCreating the vectorstore...")
-        # Embed
         vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
-        # vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
-        # print("The vectorstore created!")
 
 
         retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
@@ -435,16 +364,13 @@ def main_rag(csv_path, llm_name="gpt-3.5-turbo", llm_temperature=0,
 
 
 def main_rag_single_fusion(question="What does malignant mean?", llm_name="gpt-3.5-turbo", llm_temperature=0,
-                           embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200):
-    # keywords = keyword_extractor(query=question)
-    keywords = ['{contrast agent', ' percutaneous transhepatic biliary drainage', ' portal vein branches',
-                ' contrast enhancement', ' biliary entry}']
+                           embedding_func=OpenAIEmbeddings(), chunk_size=1000, chunk_overlap=200):
+    keywords = keyword_extractor(query=question)
     print('keywords:', keywords)
 
     keywords = keywords[:5]
     urls = radiopaedia_url_finder(keywords=keywords)
 
-    # urls = ['https://radiopaedia.org/articles/rugger-jersey-spine-hyperparathyroidism-1', 'https://radiopaedia.org/articles/reverse-rugger-jersey-spine']
     print('URLs:', urls)
 
     print("Creating the vectorstore...")
@@ -459,12 +385,8 @@ def main_rag_single_fusion(question="What does malignant mean?", llm_name="gpt-3
 
     # Embed
     vectorstore = Chroma.from_documents(documents=splits, embedding=OpenAIEmbeddings())
-    # vectorstore = Chroma.from_documents(documents=splits, embedding=embedding_func)
     print("The vectorstore created!")
 
-    # retriever = vectorstore.as_retriever(search_kwargs={"k": 20})
-    # retrieved_docs = retriever.get_relevant_documents(question)
-    # pdb.set_trace()
 
     retriever = vectorstore.as_retriever(search_kwargs={"k": 20})
 
@@ -495,9 +417,6 @@ def main_rag_single_fusion(question="What does malignant mean?", llm_name="gpt-3
     #### RETRIEVAL and GENERATION ####
 
     # Prompt
-    # prompt = hub.pull("rlm/rag-prompt")
-
-    # Prompt
     template = """You are a helpful expert medical research assistant.
     Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know. 
     Use one sentence only and keep the answer concise.:
@@ -514,17 +433,6 @@ def main_rag_single_fusion(question="What does malignant mean?", llm_name="gpt-3
     # Post-processing
     def format_docs(docs):
         return "\n\n".join(doc.page_content for doc in docs)
-
-    # # Chain
-    # rag_chain = (
-    #         {"context": retriever | format_docs, "question": RunnablePassthrough()}
-    #         | prompt
-    #         | llm
-    #         | StrOutputParser()
-    # )
-
-    # Question
-    # completion = rag_chain.invoke(question)
 
     # Fusion
     rag_chain = (
@@ -587,9 +495,9 @@ def bootstrap_accuracy(data, n_iterations=10000):
 
 def evaluation_p_values_table(benchmark='RSNA'):
     if benchmark == 'RadioQA':
-        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
+        file_path = '/PATH.csv'
     elif benchmark == 'RSNA':
-        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
+        file_path = '/PATH.csv'
     data = pd.read_csv(file_path)
     df = pd.DataFrame([])
 
@@ -710,9 +618,9 @@ def evaluation_p_values_table(benchmark='RSNA'):
 def per_subspecialty_evaluation(benchmark='RSNA'):
 
     if benchmark == 'RadioQA':
-        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
+        file_path = '/PATH.csv'
     elif benchmark == 'RSNA':
-        file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
+        file_path = '/PATH.csv'
     data_org = pd.read_csv(file_path)
     df = pd.DataFrame([])
 
@@ -784,7 +692,7 @@ def per_subspecialty_evaluation(benchmark='RSNA'):
 
 def subspecialty_statistics():
 
-    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
+    file_path = '/PATH.csv'
     data_org = pd.read_csv(file_path)
 
     total_len = len(data_org)
@@ -804,8 +712,8 @@ def subspecialty_statistics():
 
 def evaluation_boxpltos():
 
-    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
-    file_path_RSNA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
+    file_path = '/PATH.csv'
+    file_path_RSNA = '/PATH.csv'
     data_RSNA = pd.read_csv(file_path)
     data = pd.read_csv(file_path_RSNA)
 
@@ -898,9 +806,6 @@ def evaluation_boxpltos():
         ax.set_ylabel('Accuracy', fontsize=16)
         ax.set_title(title, fontsize=18, loc='left')
 
-        # xticklabels = ['RadioRAG+\nGPT-3.5-turbo', 'RadioRAG+\nGPT-4', 'RadioRAG+\nMistral-7B',
-        #                'RadioRAG+\nMixtral-8x7B', 'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B']
-        # ax.set_xticklabels(xticklabels, fontsize=14, rotation=30, ha='right')
         ax.set_xticklabels(['RRG+\nGPT-3.5-turbo', 'RRG+\nGPT-4', 'RRG+\nMistral-7B',
                             'RRG+\nMixtral-8x7B', 'RRG+\nLlama3-8B', 'RRG+\nLlama3-70B',
                             'GPT-3.5-turbo', 'GPT-4', 'Mistral-7B', 'Mixtral-8x7B', 'Llama3-8B', 'Llama3-70B'],
@@ -909,11 +814,6 @@ def evaluation_boxpltos():
         ax.set_yticklabels(np.around(np.linspace(ax.get_yticks()[0], ax.get_yticks()[-1], len(ax.get_yticks())), 2),
                            fontsize=12)  # Increased font size for y-tick labels
 
-        # y_ticks = np.linspace(0, 1.0, 6)
-        # ax.set_ylim(0, 1.0)
-        # ax.set_yticks(y_ticks)
-        # ax.set_yticklabels(['{:.1f}'.format(y) for y in y_ticks], fontsize=16)
-
     # Configure both subplots
     configure_plot(ax1, 'A RSNA-2-RRGQA Benchmark', data_to_plot)
     configure_plot(ax2, 'B RadioQA Benchmark', data_to_plot_RSNA)
@@ -921,14 +821,13 @@ def evaluation_boxpltos():
     # Adjust the space between subplots
     plt.subplots_adjust(hspace=0.3, top=0.95)
 
-    # plt.tight_layout()
     plt.show()
 
 
 def completeness_plots():
 
-    file_path_RadioQA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
-    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
+    file_path_RadioQA = '/PATH.csv'
+    file_path = '/PATH.csv'
 
     data_RadioQA = pd.read_csv(file_path_RadioQA)
     data = pd.read_csv(file_path)
@@ -985,9 +884,6 @@ def completeness_plots():
             ax.text(i.get_x() + i.get_width() / 2, i.get_height() + 1, f'{i.get_height()}%', ha='center', va='bottom',
                     fontsize=14)
 
-    # Set the general title for the figure
-    # fig.suptitle('Completeness Results', fontsize=20, va='bottom')
-
     # Adjust the space between subplots
     plt.subplots_adjust(hspace=0.3, top=0.95)
 
@@ -998,10 +894,8 @@ def completeness_plots():
 
 def factuality_plots():
 
-    # file_path_RadioQA = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RadioQA.csv'
-    file_path_RadioQA = '/home/soroosh/RadioQA_factuality.csv'
-    # file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
-    file_path = '/home/soroosh/RSNA-CCA-QA_factuality.csv'
+    file_path_RadioQA = '/PATH.csv'
+    file_path = '/PATH.csv'
 
     data_RadioQA = pd.read_csv(file_path_RadioQA)
     data = pd.read_csv(file_path)
@@ -1058,9 +952,6 @@ def factuality_plots():
             ax.text(i.get_x() + i.get_width() / 2, i.get_height() + 1, f'{i.get_height()}%', ha='center', va='bottom',
                     fontsize=16)
 
-    # Set the general title for the figure
-    # fig.suptitle('Completeness Results', fontsize=20, va='bottom')
-
     # Adjust the space between subplots
     plt.subplots_adjust(hspace=0.3, top=0.95)
 
@@ -1070,7 +961,7 @@ def factuality_plots():
 
 
 def age_sex_statistics():
-    file_path = '/home/soroosh/Dropbox/Main files/Courses/Papers/RadioRAG/RSNA-2-RRGQA.csv'
+    file_path = '/PATH.csv'
 
     data = pd.read_csv(file_path)
 
@@ -1096,53 +987,3 @@ def age_sex_statistics():
     print(f"Total Female: {total_female}, Percentage of Females: {percentage_female:.0f}%")
     print(f"Total Male: {total_male}, Percentage of Males: {percentage_male:.0f}%")
 
-
-
-if __name__ == '__main__':
-    # question = 'I see a lesion in an MRI of the liver that is slightly hyperintense on T2 and hypointense on T1 relative to the surrounding liver parenchyma. The lesion shows heterogenous arterial enhancement and a washout in the venous phase. The lesion shows a central scar on T2w imaging. What is the most likely diagnosis?'
-    # question = 'I see prominent endplate densities at multiple contiguous vertebral levels on a sagittal X-ray of the spine and a well-defined lesion of the sixth rib on a chest X-ray. What is the most likely underlying condition?'
-    # question = 'After application of contrast agent into a percutaneous transhepatic biliary drainage, portal vein branches distal to the biliary entry of the drainage show contrast enhancement. What is the most likely diagnosis?'
-    # question = 'I see densily sclerotic endplates in a sagittal X-ray of the spine of a 14 year old patient. What is the most likely diagnosis?'
-    # question = 'I see mixed opacified and unopacified blood in the IVC at and cranial of the renal veins after on a abdominal CT scan at an early contrast phase after i.v. contrast application. The infrarenal vena cava appears mostly unopacified. What is the most likely diagnosis?'
-    # question = 'I see a synovial mass on a knee MRI. The mass is T1 and T2 hyperintense. There is a concomitant joint effusion. What is the most likely diagnosis?'
-
-
-
-    # question = "I see an Axial CT with IV contrast of the bilateral lower extremity's showing slippage of the right medial head gastrocnemius leading to arterial compression. Note comparison to a normal axial cross section of the left lower extremity displaying normal positioning and anatomy of the left medial head gastrocnemius without arterial compression as we can visibly see contrast in the popliteal artery. What is the most likely diagnosis?"
-    # question = "64-year-old male presents with a right breast palpable abnormality that was first noticed around 2 years ago. Patient denies any significant size change since then. Patient denies history of cancer, trauma, or family history of breast cancer. CC and MLO views of the right breast diagnostic mammogram show two adjacent focal asymmetries, corresponding to the area of palpable abnormality in the upper outer quadrant at anterior depth, denoted by a skin BB marker. A second BB marker was placed inferiorly to mark the nipple. Also seen are skin mole markers on CC and MLO views. Ultrasound guided core needle biopsy yielded five pale, pink-tan cylindrical tissues, measuring 0.3 x 0.1 cm to 1.8 x 0.2 cm. The morphologic features of the tissue samples were overall bland with no evidence of atypia or higher grade features. Immunohistochemical studies were positive for CD34 and Ki-67 of 2%-3%. What is the most likely diagnosis?"
-    # question = "34-year old female at high lifetime risk of developing breast malignancy secondary to BRIP1 genetic mutation and prior mantle radiation at age 14 for Hodgkin's lymphoma, presented for high risk screening breast MRI. She reported no prior history of breast surgery or breast and chest wall trauma. Axial T1-weighted, fat-saturated, and post-contrast image demonstrates a 0.7 cm irregular enhancing mass in the upper inner left breast. This lesion is new compared with prior screening breast MRI. H&E stain shows long sweeping fascicles of uniform spindle cells with elongated nuclei, eosinophilic cytoplasm and indistinct cell borders infiltrating the breast stroma and adipose tissue. IHC stain for Beta catenin shows nuclear staining of the tumor cellsWhat is the most likely diagnosis?"
-    question = "49-year-old woman with a history of stage IV chronic kidney disease presented for a routine pre-renal transplant CT chest, abdomen, and pelvis to evaluate for arterial calcifications. Additional history includes multiple seizures (now on Keppra), renal cysts, angiomyolipomas of the liver,  and renal cell carcinoma status post partial right nephrectomy. History prompted consultation with the referring clinician for presence of a syndromic condition. Referring physician and documentation associated with prior imaging confirmed diagnosis of Tuberous Sclerosis Complex (TSC). Axial non-contrast CT image through the chest (lung window) demonstrates sub-centimeter ground-glass nodules in the right upper lobe. What is the most likely diagnosis?"
-
-    # simplified_online_rag(question="What does malignant mean?")
-    # radiopaedia_url_finder(keywords=['biconvex structure', ' left frontotemporal region', ' non-contrast CT', ' trauma'])
-
-    # keywords = keyword_extractor(query=q3)
-    # pdb.set_trace()
-    # print(keywords)
-    # main_rag_single(question=question, llm_name="gpt-3.5-turbo", llm_temperature=0,
-    #                 embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200)
-
-    # main_rag_single_fusion(question=question, llm_name="gpt-3.5-turbo", llm_temperature=0,
-    #                 embedding_func=HuggingFaceEmbeddings(), chunk_size=1000, chunk_overlap=200)
-
-    # main_rag_single(question=question, llm_name=llm_name, llm_temperature=0, chunk_size=1000, chunk_overlap=200)
-
-
-    llm_name="gpt-3.5-turbo"
-    # llm_name="gpt-4"
-
-    csv_path = 'RSNA-CCA-QA_temp.csv'
-    # csv_path = 'RSNA-CCA-QA_Soroosh.csv'
-    # csv_path = 'RSNA-2-RRGQA.csv'
-
-    # main_rag(csv_path=csv_path, llm_name=llm_name, llm_temperature=0, chunk_size=1000, chunk_overlap=250)
-
-    # subspecialty_statistics()
-    evaluation_boxpltos()
-    # completeness_plots()
-    # factuality_plots()
-    # age_sex_statistics()
-
-    # evaluation_p_values_table('RSNA')
-    # evaluation_p_values_table('RadioQA')
-    # per_subspecialty_evaluation()

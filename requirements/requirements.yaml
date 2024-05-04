@@ -1,4 +1,4 @@
-name: medrag
+name: RadioRAG
 channels:
   - defaults
   - conda-forge

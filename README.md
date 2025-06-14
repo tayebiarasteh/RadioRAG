@@ -5,8 +5,9 @@
 Overview
 ------
 
-* This is the official repository of the paper [**RadioRAG: Online Retrieval-Augmented Generation for Radiology Question Answering**](https://arxiv.org/abs/2407.15621).
+* This is the official repository of the paper [**RadioRAG: Online Retrieval-Augmented Generation for Radiology Question Answering**](https://doi.org/10.1148/ryai.240476).
 
+* Preprint version: [**URL**](https://arxiv.org/abs/2407.15621).
 
 
 Main Python modules required for the software can be installed from ./requirements:
@@ -24,7 +25,7 @@ $ conda activate radiorag
 ### In case you use this repository, please cite the original paper:
 
 
-Tayebi Arasteh S, Lotfinia M, Bressem K, et al. *RadioRAG: Online Retrieval-Augmented Generation for Radiology Question Answering*. Radiology: Artificial Intelligence (2025) 7:e240476. https://doi.org/10.1148/ryai.240476
+S. Tayebi Arasteh, M. Lotfinia. K. Bressem, R. Siepmann, L. Adams , D. Ferber, C. Kuhl, J.N. Kather, S. Nebelung, D. Truhn. "RadioRAG: Online Retrieval-Augmented Generation for Radiology Question Answering." *Radiology: Artificial Intelligence*, (2025), 7(5):e240476. DOI: https://doi.org/10.1148/ryai.240476
 
 
 ### BibTex
@@ -35,6 +36,7 @@ Tayebi Arasteh S, Lotfinia M, Bressem K, et al. *RadioRAG: Online Retrieval-Augm
     year = {2025},
     pages = {e240476},
     volume = {7},
+    issue = {5},
     doi = {https://doi.org/10.1148/ryai.240476},
     journal = {Radiology: Artificial Intelligence}
     }

@@ -25,7 +25,7 @@ $ conda activate radiorag
 ### In case you use this repository, please cite the original paper:
 
 
-S. Tayebi Arasteh, M. Lotfinia. K. Bressem, R. Siepmann, L. Adams , D. Ferber, C. Kuhl, J.N. Kather, S. Nebelung, D. Truhn. "RadioRAG: Online Retrieval-augmented Generation for Radiology Question Answering." *Radiology: Artificial Intelligence*, (2025), 7(4):e240476. DOI: https://doi.org/10.1148/ryai.240476
+S. Tayebi Arasteh, M. Lotfinia, K. Bressem, R. Siepmann, L. Adams, D. Ferber, C. Kuhl, J.N. Kather, S. Nebelung, D. Truhn. "RadioRAG: Online Retrieval-augmented Generation for Radiology Question Answering." *Radiology: Artificial Intelligence*, (2025), 7(4):e240476. DOI: https://doi.org/10.1148/ryai.240476
 
 
 ### BibTex
